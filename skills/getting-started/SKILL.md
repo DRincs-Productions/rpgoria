@@ -1,4 +1,5 @@
 ---
+
 name: rpgoria
 description: Entry point of @drincs/rpgoria, the library that moves the player and the NPCs in Pixi'VN + NQTR games seen from above. Use when installing it, setting up rooms, maps, characters, layers, Tiled maps or saves, or when a character is not shown or is drawn in the wrong order.
 ---

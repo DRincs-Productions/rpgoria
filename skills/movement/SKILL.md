@@ -1,4 +1,5 @@
 ---
+
 name: rpgoria-movement
 description: Use when moving characters with @drincs/rpgoria - keyboard, setDirection, moveTo, teleport, lock during dialogues, NPC routes with RpgCommitment, suspended routes, doors, encounters and other movement events.
 ---

@@ -21,5 +21,5 @@ This is a template repository for creating visual novel libraries using PixiJS, 
 To build the library, run the following command:
 
 ```bash
-npm run build
+bun run build
 ```

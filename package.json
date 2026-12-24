@@ -35,10 +35,18 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs",
       "default": "./dist/index.mjs"
+    },
+    "./tiled": {
+      "types": "./dist/tiled.d.ts",
+      "import": "./dist/tiled.mjs",
+      "require": "./dist/tiled.cjs",
+      "default": "./dist/tiled.mjs"
     }
   },
   "devDependencies": {
     "@biomejs/biome": "latest",
+    "@drincs/nqtr": "^1.2.1",
+    "@drincs/pixi-vn": "^1.10.5",
     "jsdom": "^27.4.0",
     "ts-node": "^10.9.2",
     "tsup": "^9.0.0",
@@ -50,15 +58,26 @@
     "vitest": "^4.1.5"
   },
   "peerDependencies": {
-    "@drincs/pixi-vn": ">=1.10.3"
+    "@drincs/nqtr": ">=1.2.1",
+    "@drincs/pixi-vn": ">=1.10.5"
   },
   "keywords": [
     "game",
     "js",
-    "novel",
+    "rpg",
+    "map",
+    "movement",
+    "npc",
+    "nqtr",
     "pixi",
     "pixi-vn",
-    "visual",
-    "visual-novel"
-  ]
+    "tiled"
+  ],
+  "typesVersions": {
+    "*": {
+      "tiled": [
+        "./dist/tiled.d.ts"
+      ]
+    }
+  }
 }

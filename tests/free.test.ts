@@ -191,3 +191,13 @@ describe("free", () => {
         expect(cell(1, 2).unit).toBe("cell");
     });
 });
+
+test("a long moveTo ends whatever the rounding errors", async () => {
+    await start("free", { rows: [".".repeat(100)], characters: { mc: { position: pixel(8, 5) } } });
+    for (const x of [412.5, 77.7, 800, 333.3, 991.1]) {
+        await expect(settle(movement.moveTo("mc", pixel(x, 5)))).resolves.toEqual({
+            status: "reached",
+        });
+        expect(state("mc").position?.x).toBe(x);
+    }
+});

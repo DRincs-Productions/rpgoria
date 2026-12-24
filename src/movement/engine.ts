@@ -545,8 +545,12 @@ function updateFree(actor: Actor, deltaTime: number) {
                     intended = left;
                     obstacle = moveBy(actor, { x: left.x * part, y: left.y * part }, touched);
                 }
-                distance -= length * part;
-                if (part === 1 && !obstacle) {
+                if (part < 1) {
+                    // Not a subtraction: a rounding error would leave a distance too small to ever end.
+                    break;
+                }
+                distance -= length;
+                if (!obstacle) {
                     command.path.shift();
                 }
             }

@@ -26,6 +26,8 @@ await Game.init(game, {
     // The page has a side panel, so the size on the screen is set in style.css.
     resizeMode: "none",
     antialias: false,
+    // Pixel art: without it, the characters are blurred between two pixels.
+    roundPixels: true,
     backgroundColor: "#1b1a26",
 });
 registerWorld();

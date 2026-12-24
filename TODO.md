@@ -28,3 +28,9 @@ Le strategie sono idee future: definire configurazione, ambito, collisioni, sicu
 - [ ] **Rispettare il confine NQTR/Rpgoria**: la gestione dell'esecuzione degli eventi temporali è di NQTR. Non aggiungere in Rpgoria `catchUp`, registri di eventi recuperati, deduplicazione/persistenza dedicata né storico delle posizioni. Le API 145–154 di Rpgoria sono superate dall'API 155; API 143–144 rimangono valide per il calcolo dello stato logico NPC dopo un salto temporale.
 
 Questo è un promemoria progettuale per **NQTR** registrato nel repository Rpgoria; non autorizza modifiche al codice di nessuna libreria.
+
+## Mappe e telecamera
+
+- [ ] **Adapter LDtk** e **Paper Maker**: come `@drincs/rpgoria/tiled`, da file a `RoomMapData`. Per ora i dati vanno convertiti a mano.
+- [ ] **Telecamera per mappe più grandi dello schermo**: Scrolloria ne ha una (solo orizzontale); valutare se portarla in Rpgoria con la `y`.
+- [ ] **Mappe Tiled infinite o compresse**: oggi danno un errore che spiega come esportarle.

@@ -1,0 +1,419 @@
+"""Draw the original pixel art of the playgrounds (RPGoria and Scrolloria).
+
+Usage: python scripts/generate-assets.py <output folder> [rpg|scroll]
+It needs Pillow. The images are generated, so they have no third-party license.
+"""
+
+import json
+import random
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+TILE = 16
+DIRECTIONS = ["down", "left", "right", "up"]
+OUTLINE = (43, 33, 56, 255)
+SKIN = (246, 202, 159, 255)
+SKIN_SHADE = (222, 164, 124, 255)
+CLEAR = (0, 0, 0, 0)
+
+CHARACTERS = {
+    "mc": {"hair": (92, 58, 40), "shirt": (52, 120, 200), "legs": (54, 58, 92), "long": False},
+    "emma": {"hair": (214, 120, 52), "shirt": (196, 64, 96), "legs": (122, 48, 88), "long": True},
+    "liam": {"hair": (48, 48, 64), "shirt": (76, 150, 90), "legs": (96, 72, 56), "long": False},
+}
+
+
+def shade(color, amount):
+    return tuple(max(0, min(255, c + amount)) for c in color[:3]) + (255,)
+
+
+def draw_character(look, direction, step, breath):
+    """A 16x24 frame. step: 0 still, 1 left foot forward, 2 right foot forward."""
+    if direction == "right":
+        return draw_character(look, "left", step, breath).transpose(Image.FLIP_LEFT_RIGHT)
+    image = Image.new("RGBA", (16, 24), CLEAR)
+    draw = ImageDraw.Draw(image)
+    hair, shirt, legs = (shade(look[k], 0) for k in ("hair", "shirt", "legs"))
+    bob = 1 if step or breath else 0
+    side = direction == "left"
+
+    # Legs: they do not move with the body.
+    left, right = (5, 8) if not side else (6, 7)
+    for i, x in enumerate((left, right)):
+        lifted = step == i + 1
+        shift = 0
+        if side and step:
+            shift = -2 if lifted else 1
+        bottom = 21 if lifted else 22
+        draw.rectangle((x + shift, 17, x + shift + 2, bottom), fill=legs)
+        draw.rectangle((x + shift, bottom, x + shift + 2, bottom), fill=shade(look["legs"], -30))
+
+    # Body and arms.
+    y = 11 + bob
+    draw.rectangle((4, y, 11, 17), fill=shirt)
+    draw.rectangle((4, 17, 11, 17), fill=shade(look["shirt"], -35))
+    if side:
+        swing = {0: 0, 1: 1, 2: -1}[step]
+        draw.rectangle((7 + swing, y + 1, 8 + swing, y + 4), fill=shade(look["shirt"], -25))
+        draw.point((7 + swing, y + 5), fill=SKIN)
+    else:
+        for i, x in enumerate((3, 12)):
+            up = 1 if step == i + 1 else 0
+            draw.rectangle((x, y + 1, x, y + 4 - up), fill=shade(look["shirt"], -25))
+            draw.point((x, y + 5 - up), fill=SKIN)
+
+    # Head.
+    top = 2 + bob
+    draw.rounded_rectangle((3, top, 12, top + 9), 3, fill=SKIN)
+    if direction == "down":
+        draw.rectangle((4, top, 11, top + 2), fill=hair)
+        draw.rectangle((3, top + 1, 3, top + 5), fill=hair)
+        draw.rectangle((12, top + 1, 12, top + 5), fill=hair)
+        draw.point([(6, top + 5), (9, top + 5), (6, top + 6), (9, top + 6)], fill=OUTLINE)
+        draw.point([(5, top + 7), (10, top + 7)], fill=SKIN_SHADE)
+        if look["long"]:
+            draw.rectangle((2, top + 4, 3, top + 10), fill=hair)
+            draw.rectangle((12, top + 4, 13, top + 10), fill=hair)
+    elif direction == "up":
+        draw.rounded_rectangle((3, top, 12, top + 8), 3, fill=hair)
+        if look["long"]:
+            draw.rectangle((4, top + 7, 11, top + 12), fill=hair)
+    else:
+        draw.rectangle((4, top, 11, top + 2), fill=hair)
+        draw.rectangle((8, top + 1, 12, top + 7), fill=hair)
+        draw.point([(5, top + 5), (5, top + 6)], fill=OUTLINE)
+        if look["long"]:
+            draw.rectangle((9, top + 6, 13, top + 11), fill=hair)
+
+    # A dark outline around everything.
+    result = image.copy()
+    for py in range(24):
+        for px in range(16):
+            if image.getpixel((px, py))[3]:
+                continue
+            near = ((px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1))
+            if any(
+                0 <= x < 16 and 0 <= y < 24 and image.getpixel((x, y))[3] for x, y in near
+            ):
+                result.putpixel((px, py), OUTLINE)
+    return result
+
+
+def make_character(folder, name, look):
+    walk = [(1, 0), (0, 0), (2, 0), (0, 0)]
+    idle = [(0, 0), (0, 1)]
+    sheet = Image.new("RGBA", (16 * 6, 24 * 4), CLEAR)
+    frames, animations = {}, {}
+    for row, direction in enumerate(DIRECTIONS):
+        for kind, poses, offset in (("walk", walk, 0), ("idle", idle, 4)):
+            names = []
+            for i, (step, breath) in enumerate(poses):
+                x, y = (offset + i) * 16, row * 24
+                sheet.paste(draw_character(look, direction, step, breath), (x, y))
+                frame = f"{name}_{kind}_{direction}_{i}"
+                frames[frame] = {
+                    "frame": {"x": x, "y": y, "w": 16, "h": 24},
+                    "sourceSize": {"w": 16, "h": 24},
+                    "spriteSourceSize": {"x": 0, "y": 0, "w": 16, "h": 24},
+                }
+                names.append(frame)
+            animations[f"{kind}_{direction}"] = names
+    sheet.save(folder / f"{name}.png")
+    write_json(
+        folder / f"{name}.json",
+        {
+            "frames": frames,
+            "animations": animations,
+            "meta": {
+                "image": f"{name}.png",
+                "format": "RGBA8888",
+                "size": {"w": sheet.width, "h": sheet.height},
+                "scale": "1",
+            },
+        },
+    )
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf8", newline="\n")
+
+
+# --- Tiles ------------------------------------------------------------------------------------
+
+
+def speckled(base, spots, seed):
+    rng = random.Random(seed)
+    tile = Image.new("RGBA", (TILE, TILE), shade(base, 0))
+    for _ in range(spots):
+        x, y = rng.randrange(TILE), rng.randrange(TILE)
+        tile.putpixel((x, y), shade(base, rng.choice((-14, -9, 10))))
+    return tile
+
+
+def make_tiles():
+    grass = (112, 176, 92)
+    tiles = [("grass", speckled(grass, 14, 1), False)]
+
+    tile = speckled(grass, 10, 2)
+    draw = ImageDraw.Draw(tile)
+    for x, y, color in ((4, 5, (250, 236, 130)), (11, 10, (244, 160, 190))):
+        draw.point([(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)], fill=color)
+        draw.point((x, y), fill=(255, 255, 255))
+    tiles.append(("flowers", tile, False))
+
+    tiles.append(("path", speckled((214, 186, 138), 18, 3), False))
+
+    tile = Image.new("RGBA", (TILE, TILE), (74, 138, 206, 255))
+    draw = ImageDraw.Draw(tile)
+    for x, y in ((2, 4), (9, 8), (4, 13)):
+        draw.line((x, y, x + 4, y), fill=(136, 190, 236))
+    tiles.append(("water", tile, True))
+
+    tile = Image.new("RGBA", (TILE, TILE), (178, 74, 66, 255))
+    draw = ImageDraw.Draw(tile)
+    for row in range(4):
+        draw.line((0, row * 4 + 3, 15, row * 4 + 3), fill=(136, 50, 52))
+        for x in range(2 if row % 2 else 6, 16, 8):
+            draw.line((x, row * 4, x, row * 4 + 2), fill=(152, 58, 56))
+    tiles.append(("roof", tile, True))
+
+    wall = Image.new("RGBA", (TILE, TILE), (236, 218, 184, 255))
+    draw = ImageDraw.Draw(wall)
+    draw.rectangle((0, 0, 15, 1), fill=(120, 82, 58))
+    draw.rectangle((0, 14, 15, 15), fill=(150, 134, 118))
+    tiles.append(("wall", wall, True))
+
+    tile = wall.copy()
+    draw = ImageDraw.Draw(tile)
+    draw.rectangle((4, 4, 11, 11), fill=(120, 82, 58))
+    draw.rectangle((5, 5, 10, 10), fill=(150, 210, 234))
+    draw.line((5, 9, 9, 5), fill=(220, 244, 250))
+    tiles.append(("window", tile, True))
+
+    tile = wall.copy()
+    draw = ImageDraw.Draw(tile)
+    draw.rectangle((3, 2, 12, 15), fill=(96, 62, 44))
+    draw.rectangle((4, 3, 11, 15), fill=(150, 98, 62))
+    draw.point((10, 9), fill=(250, 220, 110))
+    tiles.append(("door", tile, False))
+
+    tile = Image.new("RGBA", (TILE, TILE), (190, 140, 92, 255))
+    draw = ImageDraw.Draw(tile)
+    for y in (3, 7, 11, 15):
+        draw.line((0, y, 15, y), fill=(162, 114, 74))
+    draw.point([(5, 1), (12, 5), (3, 9), (10, 13)], fill=(162, 114, 74))
+    tiles.append(("floor", tile, False))
+
+    tiles.append(("dark", Image.new("RGBA", (TILE, TILE), (38, 32, 48, 255)), True))
+
+    tile = tiles[8][1].copy()
+    draw = ImageDraw.Draw(tile)
+    draw.rectangle((0, 1, 15, 14), fill=(176, 66, 84))
+    draw.rectangle((2, 3, 13, 12), outline=(236, 190, 120))
+    tiles.append(("rug", tile, False))
+
+    tile = tiles[8][1].copy()
+    draw = ImageDraw.Draw(tile)
+    draw.rectangle((1, 2, 14, 11), fill=(134, 88, 56), outline=(88, 56, 40))
+    draw.rectangle((2, 12, 3, 15), fill=(88, 56, 40))
+    draw.rectangle((12, 12, 13, 15), fill=(88, 56, 40))
+    draw.ellipse((6, 4, 10, 8), fill=(236, 236, 240))
+    tiles.append(("table", tile, True))
+
+    return tiles
+
+
+def make_tree():
+    tree = Image.new("RGBA", (24, 36), CLEAR)
+    draw = ImageDraw.Draw(tree)
+    draw.rectangle((10, 24, 13, 34), fill=(116, 78, 52), outline=OUTLINE)
+    draw.ellipse((1, 1, 22, 27), fill=(58, 122, 72), outline=OUTLINE)
+    draw.ellipse((4, 4, 16, 16), fill=(82, 152, 86))
+    draw.ellipse((7, 6, 12, 11), fill=(112, 180, 104))
+    return tree
+
+
+VILLAGE = [
+    "gggggggggggggggggwww",
+    "gfgggggggggfggggwwww",
+    "gggrrrrrggggggggggww",
+    "gggrrrrrgggggggfggww",
+    "gggaiadaggggggggggww",
+    "ggggggpggfgggggggggw",
+    "gfggggppppppppppgggg",
+    "ggggggpggggggggpgggg",
+    "ggggggpgggfggggpggfg",
+    "gggfggppppppppppgggg",
+    "gggggggggggggggggfgg",
+    "ggfggggggggggggggggg",
+]
+HOUSE = [
+    "xxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxaiaaaiaaxxxxxx",
+    "xxxxxxlllllltlxxxxxx",
+    "xxxxxxllllllllxxxxxx",
+    "xxxxxxllkkkkllxxxxxx",
+    "xxxxxxllkkkkllxxxxxx",
+    "xxxxxxllllllllxxxxxx",
+    "xxxxxxllllllllxxxxxx",
+    "xxxxxxxxxlxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxx",
+]
+LEGEND = dict(zip("gfpwraidlxkt", range(1, 13)))
+
+
+def make_map(folder, name, rows, tiles, entrances):
+    write_json(
+        folder / f"{name}.json",
+        {
+            "type": "map",
+            "version": "1.10",
+            "tiledversion": "1.11.0",
+            "orientation": "orthogonal",
+            "renderorder": "right-down",
+            "infinite": False,
+            "width": len(rows[0]),
+            "height": len(rows),
+            "tilewidth": TILE,
+            "tileheight": TILE,
+            "nextlayerid": 3,
+            "nextobjectid": 10,
+            "layers": [
+                {
+                    "id": 1,
+                    "name": "ground",
+                    "type": "tilelayer",
+                    "width": len(rows[0]),
+                    "height": len(rows),
+                    "x": 0,
+                    "y": 0,
+                    "opacity": 1,
+                    "visible": True,
+                    "data": [LEGEND[char] for row in rows for char in row],
+                },
+                {
+                    "id": 2,
+                    "name": "entrances",
+                    "type": "objectgroup",
+                    "x": 0,
+                    "y": 0,
+                    "opacity": 1,
+                    "visible": True,
+                    "objects": [
+                        {
+                            "id": i + 1,
+                            "name": room,
+                            "type": "",
+                            "x": x * TILE,
+                            "y": y * TILE,
+                            "width": TILE,
+                            "height": TILE,
+                            "rotation": 0,
+                            "visible": True,
+                        }
+                        for i, (room, x, y) in enumerate(entrances)
+                    ],
+                },
+            ],
+            "tilesets": [
+                {
+                    "firstgid": 1,
+                    "name": "tiles",
+                    "image": "tiles.png",
+                    "imagewidth": TILE * len(tiles),
+                    "imageheight": TILE,
+                    "columns": len(tiles),
+                    "tilecount": len(tiles),
+                    "tilewidth": TILE,
+                    "tileheight": TILE,
+                    "margin": 0,
+                    "spacing": 0,
+                    "tiles": [
+                        {
+                            "id": i,
+                            "properties": [{"name": "collides", "type": "bool", "value": True}],
+                        }
+                        for i, (_, _, solid) in enumerate(tiles)
+                        if solid
+                    ],
+                }
+            ],
+        },
+    )
+
+
+# --- Side view --------------------------------------------------------------------------------
+
+
+def make_scroll(folder):
+    sky = Image.new("RGBA", (320, 180))
+    draw = ImageDraw.Draw(sky)
+    for y in range(180):
+        t = y / 179
+        draw.line((0, y, 319, y), fill=(int(112 + 130 * t), int(168 + 50 * t), int(226 - 30 * t)))
+    draw.ellipse((236, 22, 266, 52), fill=(255, 240, 190))
+    sky.save(folder / "sky.png")
+
+    # The layers are repeated horizontally: the shapes must continue on the other side.
+    for name, color, base, seed in (
+        ("hills-far", (128, 164, 176), 92, 4),
+        ("hills-near", (94, 146, 116), 118, 9),
+    ):
+        image = Image.new("RGBA", (320, 180), CLEAR)
+        draw = ImageDraw.Draw(image)
+        rng = random.Random(seed)
+        for x in range(0, 320, 64):
+            radius = rng.randrange(44, 68)
+            for offset in (-320, 0, 320):
+                center = x + 32 + offset
+                draw.ellipse(
+                    (center - radius, base, center + radius, base + radius * 2), fill=color
+                )
+        draw.rectangle((0, base + 44, 319, 179), fill=color)
+        image.save(folder / f"{name}.png")
+
+    ground = Image.new("RGBA", (64, 36), (150, 106, 74, 255))
+    draw = ImageDraw.Draw(ground)
+    rng = random.Random(5)
+    for _ in range(40):
+        x, y = rng.randrange(62), rng.randrange(10, 36)
+        draw.rectangle((x, y, x + 1, y), fill=rng.choice(((126, 86, 60), (172, 128, 92))))
+    draw.rectangle((0, 0, 63, 6), fill=(98, 168, 84))
+    for x in range(0, 64, 4):
+        draw.rectangle((x, 7, x + 1, 7 + rng.randrange(3)), fill=(98, 168, 84))
+    draw.line((0, 0, 63, 0), fill=(150, 208, 116))
+    ground.save(folder / "ground.png")
+
+    crate = Image.new("RGBA", (24, 24), (176, 124, 74, 255))
+    draw = ImageDraw.Draw(crate)
+    draw.rectangle((0, 0, 23, 23), outline=OUTLINE)
+    draw.rectangle((2, 2, 21, 21), outline=(126, 84, 52))
+    draw.line((3, 3, 20, 20), fill=(126, 84, 52), width=2)
+    draw.line((20, 3, 3, 20), fill=(126, 84, 52), width=2)
+    crate.save(folder / "crate.png")
+
+
+def main():
+    folder = Path(sys.argv[1])
+    kind = sys.argv[2] if len(sys.argv) > 2 else "rpg"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, look in CHARACTERS.items():
+        make_character(folder, name, look)
+    make_tree().save(folder / "tree.png")
+    if kind == "scroll":
+        make_scroll(folder)
+        return
+    tiles = make_tiles()
+    sheet = Image.new("RGBA", (TILE * len(tiles), TILE))
+    for i, (_, tile, _) in enumerate(tiles):
+        sheet.paste(tile, (i * TILE, 0))
+    sheet.save(folder / "tiles.png")
+    make_map(folder, "village", VILLAGE, tiles, [("default", 6, 6), ("house", 6, 5)])
+    make_map(folder, "house", HOUSE, tiles, [("default", 9, 8)])
+
+
+main()

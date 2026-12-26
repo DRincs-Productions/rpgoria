@@ -83,8 +83,10 @@ export async function settle<T>(promise: Promise<T>, maxSeconds = 20): Promise<T
     );
     for (let i = 0; i < maxSeconds / 0.02 && !done; i++) {
         movement.update(0.02);
-        await Promise.resolve();
-        await Promise.resolve();
+        // As in a browser, all the promises are completed before the next frame.
+        for (let j = 0; j < 10; j++) {
+            await Promise.resolve();
+        }
     }
     if (!done) {
         // The loading of the maps needs more than microtasks.

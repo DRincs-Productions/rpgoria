@@ -144,17 +144,14 @@ function pursue(actor: Actor, pursuit: Pursuit) {
     const tolerance = isGrid ? 0 : pursuit.near ? cellSize(map).width / 2 : 0.5;
     if (gap <= pursuit.distance + tolerance) {
         drop(actor, pursuit.command);
-        if (!pursuit.near && !actor.step) {
+        // The end of an approach is decided by completeApproach.
+        if (!pursuit.end && !pursuit.near && !actor.step) {
             pursuit.near = true;
             turnTowards(actor, target);
-            if (pursuit.end) {
-                endApproach(actor, pursuit, { status: "reached" });
-            } else {
-                emit("targetReached", {
-                    characterId: actor.id as CharacterIdType,
-                    targetId: pursuit.targetId as CharacterIdType,
-                });
-            }
+            emit("targetReached", {
+                characterId: actor.id as CharacterIdType,
+                targetId: pursuit.targetId as CharacterIdType,
+            });
         }
         return;
     }
@@ -200,6 +197,24 @@ function pursue(actor: Actor, pursuit: Pursuit) {
         pursuit.moved = true;
         pursuit.command = silentCommand(destination, path, pursuit.model);
         actor.command = pursuit.command;
+    }
+}
+
+/**
+ * End the approach of a character that is near its target. It is called when everyone has moved: the
+ * target could begin another step in the same frame, and the player would find nobody in front.
+ */
+export function completeApproach(actor: Actor) {
+    const { approach } = actor;
+    const target = actors.get(approach?.targetId ?? "");
+    if (!approach || !target?.present || !actor.present || actor.step || isHeld(actor)) {
+        return;
+    }
+    const tolerance = config.mode === "grid" ? 0 : 0.5;
+    const gap = gapBetween(actor, destinationOf(actor), target, currentMap());
+    if (gap <= approach.distance + tolerance) {
+        turnTowards(actor, target);
+        endApproach(actor, approach, { status: "reached" });
     }
 }
 

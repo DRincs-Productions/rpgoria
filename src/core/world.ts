@@ -1,4 +1,4 @@
-import { bringFollowers, updateBehavior } from "@/behavior";
+import { bringFollowers, completeApproach, updateBehavior } from "@/behavior";
 import { updateCamera } from "@/camera";
 import { resetActivities, updateInteraction } from "@/interaction";
 import {
@@ -244,6 +244,9 @@ export function updateWorld(deltaTime: number) {
                 updateActor(actor, deltaTime);
                 updateInteraction(actor);
             }
+        }
+        for (const actor of [...actors.values()]) {
+            completeApproach(actor);
         }
     }
     refreshScreen(deltaTime);

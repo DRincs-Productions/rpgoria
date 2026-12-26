@@ -1,9 +1,13 @@
+import { createPursuit } from "@/behavior";
+import { updateCamera } from "@/camera";
 import { config, resolveModel } from "@/core/config";
 import { reportError, warn } from "@/core/errors";
 import { flushViews, syncWorld, updateWorld } from "@/core/world";
+import { resetActivities } from "@/interaction";
 import { getRoomMap, maps, toPixels } from "@/maps";
 import { moveToRoom, rememberPosition, roomOf, suspendRoute } from "@/routine";
 import type {
+    DestinationMarker,
     Direction,
     MoveToCancelReason,
     MoveToResult,
@@ -16,22 +20,44 @@ import { type ActiveScheduling, RegisteredRooms } from "@drincs/nqtr";
 import { navigator } from "@drincs/nqtr/handlers";
 import type { RoomIdType } from "@drincs/nqtr/registries";
 import type { CharacterIdType } from "@drincs/pixi-vn/characters";
-import { type Actor, actors, spatialOf, VECTORS } from "./actor";
+import { type Actor, actors, isHeld, type MoveToCommand, spatialOf, VECTORS } from "./actor";
 import {
     cancelCommand,
     halt,
     nearestValidPosition,
+    showMarker,
     startNextStep,
     toCardinal,
     turn,
     world,
 } from "./engine";
 import { emit } from "./events";
-import { applyHeldKeys, bindKeyboard, type KeyboardOptions } from "./keyboard";
+import {
+    applyHeldDirections,
+    type Controls,
+    type ControlsOptions,
+    createControls,
+} from "./controls";
 
 export interface MovementOptions {
     /** @default the `movement` of the character */
     movement?: MovementModelOrId;
+}
+
+export interface MoveToOptions extends MovementOptions {
+    /**
+     * Shows where the character is going: add it, hidden, to a layer created with `saved: false`.
+     * It is shown at the point that will really be reached, and hidden at the end.
+     */
+    marker?: DestinationMarker;
+}
+
+export interface ApproachOptions extends MovementOptions {
+    /**
+     * The space to leave: cells in grid mode, pixels in free mode.
+     * @default side by side (1 cell, or a quarter of a cell)
+     */
+    distance?: number;
 }
 
 export interface TeleportDestination extends Position {
@@ -82,7 +108,7 @@ function setDirection(
         }
         return;
     }
-    if (actor.teleport || actor.locked) {
+    if (actor.teleport || isHeld(actor)) {
         return;
     }
     let vector = typeof direction === "string" ? VECTORS[direction] : direction;
@@ -114,10 +140,10 @@ function setDirection(
     flushViews(actor);
 }
 
-async function moveTo(
-    characterId: CharacterIdType,
-    position: Position,
-    options: MovementOptions = {},
+/** Take control of a character of the current room and make it walk. */
+async function walk(
+    characterId: string,
+    start: (actor: Actor, end: (result: MoveToResult) => void) => void,
 ): Promise<MoveToResult> {
     const actor = find(characterId);
     if (!actor) {
@@ -138,9 +164,17 @@ async function moveTo(
     if (!actor.present) {
         return { status: "unreachable" };
     }
-    const target = toPixels(position, getRoomMap(world.roomId ?? undefined));
-    return new Promise((resolve) => {
-        actor.command = {
+    return new Promise((resolve) => start(actor, resolve));
+}
+
+function moveTo(
+    characterId: CharacterIdType,
+    position: Position,
+    options: MoveToOptions = {},
+): Promise<MoveToResult> {
+    return walk(characterId, (actor, end) => {
+        const target = toPixels(position, getRoomMap(world.roomId ?? undefined));
+        const command: MoveToCommand = {
             kind: "moveTo",
             // In grid mode the characters are always in the center of a cell.
             target:
@@ -151,8 +185,11 @@ async function moveTo(
             toNearest: false,
             waited: 0,
             cooldown: 0,
-            end: resolve,
+            end,
+            marker: options.marker,
         };
+        actor.command = command;
+        showMarker(command, command.target);
         if (config.mode === "grid") {
             startNextStep(actor);
             flushViews(actor);
@@ -160,9 +197,20 @@ async function moveTo(
     });
 }
 
+function approach(
+    characterId: CharacterIdType,
+    targetId: CharacterIdType,
+    options: ApproachOptions = {},
+): Promise<MoveToResult> {
+    return walk(characterId, (actor, end) => {
+        const model = resolveModel(options.movement ?? actor.element.movement);
+        actor.approach = createPursuit(actor, targetId, options.distance, model, end);
+    });
+}
+
 async function cancelMoveTo(characterId: CharacterIdType): Promise<void> {
     const actor = find(characterId);
-    if (actor?.command?.kind !== "moveTo") {
+    if (!actor || (actor.command?.kind !== "moveTo" && !actor.approach)) {
         return;
     }
     takeControl(actor, "explicit");
@@ -251,7 +299,11 @@ async function teleport(
         }
         actor.teleport = undefined;
         syncWorld();
+        if (isPlayer) {
+            resetActivities(actor);
+        }
         flushViews(actor);
+        updateCamera();
         emit("teleported", {
             characterId,
             from,
@@ -270,7 +322,7 @@ async function teleport(
     } finally {
         if (actor.teleport === token || !actor.teleport) {
             actor.teleport = undefined;
-            applyHeldKeys(characterId);
+            applyHeldDirections(characterId);
         }
     }
 }
@@ -304,7 +356,12 @@ export const movement = {
      * If the point can't be reached, the character goes to the nearest one that can.
      */
     moveTo,
-    /** Cancel the `moveTo` of a character. It resolves when the character is still. */
+    /**
+     * Walk near a character, even if it moves in the meantime, and turn towards it: e.g. when the
+     * player clicks on it.
+     */
+    approach,
+    /** Cancel the `moveTo` or the `approach` of a character. It resolves when the character is still. */
     cancelMoveTo,
     /**
      * Put a character in a point, immediately and also in another room. An NPC in another room gets
@@ -335,7 +392,7 @@ export const movement = {
             : [find(characterId)]) {
             if (actor?.locked) {
                 actor.locked = false;
-                applyHeldKeys(actor.id);
+                applyHeldDirections(actor.id);
             }
         }
     },
@@ -348,11 +405,19 @@ export const movement = {
         }
     },
     /**
-     * Control a character with the keyboard.
-     * @returns A function that releases the keyboard.
+     * Connect your buttons to a character. It remembers the directions that are held, so that the
+     * character starts again after an unlock or a teleport. For an analog stick, use
+     * {@link setDirection}.
+     * @example
+     * ```ts
+     * const controls = movement.createControls("mc");
+     * window.addEventListener("keydown", ({ code }) => code === "ArrowUp" && controls.press("up"));
+     * window.addEventListener("keyup", ({ code }) => code === "ArrowUp" && controls.release("up"));
+     * window.addEventListener("blur", controls.releaseAll);
+     * ```
      */
-    bindKeyboard(characterId: CharacterIdType, options: KeyboardOptions = {}): () => void {
-        return bindKeyboard(characterId, options, setDirection);
+    createControls(characterId: CharacterIdType, options: ControlsOptions = {}): Controls {
+        return createControls(characterId, options, setDirection);
     },
     /**
      * Advance the simulation. Only with `updateMode: "manual"`.

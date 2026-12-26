@@ -60,6 +60,16 @@ export interface MovementModel {
     acceleration?: number;
 }
 
+/**
+ * What shows the destination of a `moveTo`: any PixiJS or Pixi'VN component. You add it to a layer,
+ * RPGoria moves it and shows it only during the movement.
+ */
+export interface DestinationMarker {
+    x: number;
+    y: number;
+    visible: boolean;
+}
+
 /** A movement model, or the id of a model declared in `rpgoria.init`. */
 export type MovementModelOrId = "walk" | "run" | (string & {}) | MovementModel;
 
@@ -135,6 +145,8 @@ export interface CharacterState {
     /** `true` while a teleport of this character is being prepared. */
     readonly isTeleporting: boolean;
     readonly isLocked: boolean;
+    /** `true` between `rpgoria.interaction.start` and `rpgoria.interaction.end`. */
+    readonly isInteracting: boolean;
     readonly movementId: string | null;
 }
 

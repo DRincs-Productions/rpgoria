@@ -2,7 +2,7 @@ import { config, resolveModel } from "@/core/config";
 import { isolate, warn } from "@/core/errors";
 import { type AssignmentData, store } from "@/core/state";
 import { getRoomMap, toPixels, type RoomMap } from "@/maps";
-import { type Actor, actors, spatialOf } from "@/movement/actor";
+import { type Actor, actors, isHeld, spatialOf } from "@/movement/actor";
 import { cancelCommand, halt, nearestValidPosition, plan, turn, world } from "@/movement/engine";
 import { VECTORS } from "@/movement/actor";
 import type { Vector } from "@/types";
@@ -193,7 +193,7 @@ export function followRoute(actor: Actor, deltaTime: number) {
     if (
         !actor.present ||
         actor.command ||
-        actor.locked ||
+        isHeld(actor) ||
         actor.teleport ||
         assignment?.status !== "following"
     ) {
@@ -290,6 +290,7 @@ function assign(
     actor.unplaceable = false;
     if (!commitment || !roomId) {
         delete assignments[actor.id];
+        delete store.data.behaviors[actor.id];
         leave(actor);
         return;
     }
@@ -298,6 +299,10 @@ function assign(
     }
     if (!RegisteredRooms.has(roomId)) {
         warn(`The room "${roomId}" of the commitment "${commitment.id}" does not exist`);
+    }
+    if (old) {
+        // A new activity begins.
+        delete store.data.behaviors[actor.id];
     }
     const at = old ? startOf(commitment, now, lastProcessed ?? now) : now;
     const next: AssignmentData = {
@@ -339,6 +344,7 @@ function assign(
 /** Take a character out of the current room, without forgetting it. */
 export function leave(actor: Actor) {
     if (actor.present) {
+        delete store.data.interactions[actor.id];
         halt(actor, "teleport");
         actor.present = false;
     }
@@ -400,6 +406,36 @@ export function moveToRoom(
         at: nqtrNow(),
         status: "done",
         ...position,
+    };
+}
+
+/** Give a character back to its routine, before the temporary commitment expires. */
+export function returnToRoutine(actor: Actor) {
+    const id = TELEPORT_PREFIX + actor.id;
+    if (id in nqtrState.temporaryCommitments) {
+        nqtrRoutine.remove(id);
+    }
+}
+
+/** The NQTR commitment of a character, unless it is there because of a teleport. */
+export function commitmentOf(characterId: string): CommitmentInterface | undefined {
+    const commitment = nqtrRoutine.characterCommitments[characterId]?.[0];
+    return commitment?.id.startsWith(TELEPORT_PREFIX) ? undefined : commitment;
+}
+
+/** The free walk at the end of the route, if the activity has one. */
+export function wanderOfRoutine(actor: Actor) {
+    const assignment = store.data.assignments[actor.id];
+    const placement = assignment?.status === "done" ? placementOfAssignment(assignment) : undefined;
+    if (!assignment || !placement?.wander) {
+        return undefined;
+    }
+    const route = routeOf(placement);
+    return {
+        assignment,
+        home: targetOf(route[route.length - 1]),
+        model: modelOf(actor, placement),
+        options: placement.wander === true ? {} : placement.wander,
     };
 }
 

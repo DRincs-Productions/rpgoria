@@ -1,10 +1,11 @@
+import { config } from "@/core/config";
 import { store } from "@/core/state";
 import { removeViews } from "@/layers";
-import { getRoomMap, toCell } from "@/maps";
-import { type Actor, actors, spatialOf } from "@/movement/actor";
+import { getRoomMap, overlaps, toCell, toPixels } from "@/maps";
+import { type Actor, actors, areaAt, cellsAt, destinationOf, spatialOf } from "@/movement/actor";
 import { halt } from "@/movement/engine";
 import { roomOf } from "@/routine";
-import type { CharacterState } from "@/types";
+import type { CharacterState, Position } from "@/types";
 import type { RoomIdType } from "@drincs/nqtr/registries";
 import { navigator } from "@drincs/nqtr/handlers";
 import type { CharacterIdType } from "@drincs/pixi-vn/characters";
@@ -35,6 +36,7 @@ export function stateOf(actor: Actor): CharacterState {
         isMoving: actor.moving,
         isTeleporting: Boolean(actor.teleport),
         isLocked: actor.locked,
+        isInteracting: actor.id in store.data.interactions,
         movementId: actor.movementId,
     });
 }
@@ -47,6 +49,30 @@ export const characters = {
     /** The registered characters in the current room, including the player. */
     get current(): readonly CharacterMapElement[] {
         return inRoom(navigator.currentRoomId);
+    },
+    /**
+     * The characters in a point of the current room, from the nearest to the viewer (e.g. those
+     * under the pointer). Only the area they occupy counts, not their image.
+     */
+    getAt(position: Position): CharacterIdType[] {
+        const map = getRoomMap(navigator.currentRoomId);
+        const point = toPixels(position, map);
+        const cell = toCell(point, map);
+        return [...actors.values()]
+            .filter((actor) => {
+                if (!actor.present) {
+                    return false;
+                }
+                if (config.mode === "free") {
+                    const area = areaAt(actor, spatialOf(actor), map);
+                    return overlaps(area, { ...point, width: 0, height: 0 });
+                }
+                return cellsAt(actor, toCell(destinationOf(actor), map), map).some(
+                    ({ x, y }) => x === cell.x && y === cell.y,
+                );
+            })
+            .sort((a, b) => spatialOf(b).y - spatialOf(a).y)
+            .map((actor) => actor.id as CharacterIdType);
     },
     /** A copy of the current state of a character, or `undefined` if it is not registered. */
     getState(characterId: CharacterIdType): CharacterState | undefined {

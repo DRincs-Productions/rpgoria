@@ -31,11 +31,38 @@ export interface AssignmentData {
     skipSpawn?: boolean;
 }
 
+/** What an NPC does by itself (see `rpgoria.behavior`). */
+export type BehaviorData =
+    | {
+          kind: "follow";
+          targetId: string;
+          distance?: number;
+          movement?: string;
+          betweenRooms?: boolean;
+      }
+    | {
+          kind: "wander";
+          /** The center of the area, in pixels. */
+          home: { x: number; y: number };
+          radius?: number;
+          pause?: [min: number, max: number];
+          movement?: string;
+      };
+
+export interface CameraData {
+    x: number;
+    y: number;
+    zoom: number;
+    /** The character to follow: `undefined` is the player, `null` is nobody. */
+    target?: string | null;
+}
+
 /** A layer created with `rpgoria.layers.create`. */
 export interface LayerData {
     id: string;
     type?: string;
     sortMode: "y" | "none";
+    parallax?: number;
     /** The name of the `onCharacterRemove` handler, as registered with `eventDecorator`. */
     onCharacterRemove?: string;
     memory?: unknown;
@@ -48,10 +75,20 @@ export interface RpgoriaGameState {
     /** The most advanced NQTR instant processed: the routines never go back. */
     lastProcessed?: number;
     layers?: LayerData[];
+    camera: CameraData;
+    behaviors: { [characterId: string]: BehaviorData };
+    /** The NPCs that are still because someone is interacting with them. */
+    interactions: { [characterId: string]: { with: string; turned?: boolean } };
 }
 
 export function emptyState(): RpgoriaGameState {
-    return { characters: {}, assignments: {} };
+    return {
+        characters: {},
+        assignments: {},
+        camera: { x: 0, y: 0, zoom: 1 },
+        behaviors: {},
+        interactions: {},
+    };
 }
 
 /** The live state. */

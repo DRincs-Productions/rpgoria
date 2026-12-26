@@ -28,6 +28,8 @@ export interface CharactersLayerOptions {
     onCharacterRemove: OnCharacterRemove;
     /** @default "y" */
     sortMode?: LayerSortMode;
+    /** See {@link StaticLayerOptions.parallax}. @default 1 */
+    parallax?: number;
 }
 
 export interface StaticLayerOptions {
@@ -35,6 +37,18 @@ export interface StaticLayerOptions {
     type?: "static";
     /** @default "none" */
     sortMode?: LayerSortMode;
+    /**
+     * How much the layer follows the camera: 0 is still (e.g. the sky), 0.5 moves at half speed,
+     * 1 is the place where the characters walk.
+     * @default 1
+     */
+    parallax?: number;
+    /**
+     * If `false`, the content is not saved, and loading a save doesn't touch it: for the temporary
+     * things, like the marker of a destination.
+     * @default true
+     */
+    saved?: boolean;
 }
 
 export type LayerOptions = CharactersLayerOptions | StaticLayerOptions;
@@ -44,6 +58,8 @@ interface LayerRecord {
     container: Container<any>;
     type: "characters" | "static";
     sortMode: LayerSortMode;
+    parallax: number;
+    saved: boolean;
     onCharacterRemove?: OnCharacterRemove;
 }
 
@@ -86,6 +102,8 @@ function createLayer(id: string, options: LayerOptions): Container<any> {
         container,
         type,
         sortMode: options.sortMode ?? (type === "characters" ? "y" : "none"),
+        parallax: options.parallax ?? 1,
+        saved: options.type === "characters" || options.saved !== false,
         onCharacterRemove: options.type === "characters" ? options.onCharacterRemove : undefined,
     });
     return container;
@@ -126,6 +144,18 @@ export function removeViews(characterId: string) {
             characterId,
             id,
         );
+    }
+}
+
+/* Camera */
+
+/** Move the layers according to the point of the map in the top left corner of the screen. */
+export function moveLayers({ x, y }: { x: number; y: number }, zoom: number) {
+    for (const { container, parallax } of records.filter(isInCanvas)) {
+        // Whole pixels, or the pixel art would flicker. The sum avoids -0.
+        container.x = 0 - Math.round(x * parallax * zoom);
+        container.y = 0 - Math.round(y * parallax * zoom);
+        container.scale.set(zoom);
     }
 }
 
@@ -171,10 +201,12 @@ export function sortLayers() {
 /* Save */
 
 export function exportLayers(): LayerData[] {
-    return records.filter(isInCanvas).map((record) => ({
+    const saved = records.filter((record) => record.saved && isInCanvas(record));
+    return saved.map((record) => ({
         id: record.id,
         type: record.type,
         sortMode: record.sortMode,
+        parallax: record.parallax,
         onCharacterRemove: RegisteredEvents.keys().find(
             (name) => RegisteredEvents.get(name) === (record.onCharacterRemove as unknown),
         ),
@@ -188,7 +220,7 @@ export async function restoreLayers(saved: LayerData[] | undefined) {
         return;
     }
     for (const record of records.filter(isInCanvas)) {
-        if (!saved.some((layer) => layer.id === record.id)) {
+        if (record.saved && !saved.some((layer) => layer.id === record.id)) {
             canvas.layers.remove(record.id);
         }
     }
@@ -211,8 +243,13 @@ export async function restoreLayers(saved: LayerData[] | undefined) {
             createLayer(
                 layer.id,
                 layer.type === "characters"
-                    ? { type: "characters", sortMode: layer.sortMode, onCharacterRemove: handler }
-                    : { sortMode: layer.sortMode },
+                    ? {
+                          type: "characters",
+                          sortMode: layer.sortMode,
+                          parallax: layer.parallax,
+                          onCharacterRemove: handler,
+                      }
+                    : { sortMode: layer.sortMode, parallax: layer.parallax },
             );
             record = records[records.length - 1];
         }
@@ -240,7 +277,9 @@ export async function restoreLayers(saved: LayerData[] | undefined) {
 
 /** A new game begins: like the rest of the canvas, the layers are emptied. */
 export function clearLayers() {
-    for (const { container } of records) {
-        container.removeChildren();
+    for (const { container, saved } of records) {
+        if (saved) {
+            container.removeChildren();
+        }
     }
 }

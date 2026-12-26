@@ -1,7 +1,10 @@
 import { characters } from "./characters";
+import { behavior } from "./behavior";
 import { init } from "./core/world";
+import { interaction } from "./interaction";
 import { layers } from "./layers";
 import { maps } from "./maps";
+import { changeRoom } from "./rooms";
 import { routine } from "./routine";
 
 /** The entry point of RPGoria. To move the characters, use `movement`. */
@@ -15,8 +18,13 @@ export const rpgoria = {
     layers,
     characters,
     routine,
+    behavior,
+    interaction,
+    changeRoom,
 };
 
+export type { FollowOptions, WanderOptions } from "./behavior";
+export { camera } from "./camera";
 export {
     CharacterMapStoredClass,
     type CharacterMapElement,
@@ -28,9 +36,18 @@ export {
     type CharacterAnimatedSpriteMemory,
     type CharacterAnimatedSpriteOptions,
 } from "./components/CharacterAnimatedSprite";
-export type { MovementMode, RpgoriaOptions, UpdateMode } from "./core/config";
+export type { CameraAxis, MovementMode, RpgoriaOptions, UpdateMode } from "./core/config";
 export { RpgoriaError } from "./core/errors";
-export type { AssignmentData, LayerData, RpgoriaGameState, SpatialData } from "./core/state";
+export type {
+    AssignmentData,
+    BehaviorData,
+    CameraData,
+    LayerData,
+    RpgoriaGameState,
+    SpatialData,
+} from "./core/state";
+export type { InteractionOptions, InteractionTarget } from "./interaction";
+export { type ActivityPlacement, RpgActivity } from "./interaction/RpgActivity";
 export {
     type CharactersLayerOptions,
     type LayerOptions,
@@ -41,7 +58,9 @@ export {
 } from "./layers";
 export type { RoomMapData, RoomMapSource } from "./maps";
 export {
+    type ApproachOptions,
     movement,
+    type MoveToOptions,
     type MovementOptions,
     type TeleportDestination,
     type TeleportOptions,
@@ -54,6 +73,12 @@ export {
     type MovementHandler,
     type MovementHandlerOptions,
 } from "./movement/events";
-export type { KeyboardOptions } from "./movement/keyboard";
-export { type RoutePoint, RpgCommitment, type RpgPlacement } from "./routine/RpgCommitment";
+export type { Controls, ControlsOptions } from "./movement/controls";
+export type { ChangeRoomOptions } from "./rooms";
+export {
+    type RoutePoint,
+    RpgCommitment,
+    type RpgPlacement,
+    type WanderArea,
+} from "./routine/RpgCommitment";
 export type * from "./types";

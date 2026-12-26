@@ -86,4 +86,6 @@ export function forget(characterId: string) {
     unregister(characterId);
     delete store.data.characters[characterId];
     delete store.data.assignments[characterId];
+    delete store.data.behaviors[characterId];
+    delete store.data.interactions[characterId];
 }

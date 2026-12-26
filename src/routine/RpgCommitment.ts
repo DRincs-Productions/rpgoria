@@ -9,6 +9,19 @@ export interface RoutePoint extends Position {
     onReach?: (characterId: CharacterIdType) => void;
 }
 
+export interface WanderArea {
+    /**
+     * How far the character goes, in cells.
+     * @default 3
+     */
+    radius?: number;
+    /**
+     * The shortest and the longest pause between two walks, in seconds.
+     * @default [1, 4]
+     */
+    pause?: [min: number, max: number];
+}
+
 /** Where a character carries out its activity. */
 export interface RpgPlacement {
     /** Where the activity takes place. */
@@ -23,6 +36,8 @@ export interface RpgPlacement {
     path?: RoutePoint[];
     /** Start again from {@link position} after the last point of the {@link path}. */
     loop?: boolean;
+    /** Walk around freely after the end of the route, until the activity ends. */
+    wander?: boolean | WanderArea;
     /** The direction to face at the end of the route. */
     facing?: Direction;
     /** @default the `movement` of the character */

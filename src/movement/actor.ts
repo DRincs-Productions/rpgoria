@@ -3,6 +3,7 @@ import { config } from "@/core/config";
 import { store, type SpatialData } from "@/core/state";
 import { type RoomMap, cellSize, overlaps, toCell } from "@/maps";
 import type {
+    DestinationMarker,
     Direction,
     MoveToCancelReason,
     MoveToResult,
@@ -30,6 +31,29 @@ export interface MoveToCommand {
     /** Seconds before looking for a path again. */
     cooldown: number;
     end: (result: MoveToResult) => void;
+    /** Shown at the destination. */
+    marker?: DestinationMarker;
+    /** Given by a behavior, not by the game: `moveToCompleted` is not emitted. */
+    silent?: boolean;
+}
+
+/** The movement towards a character, which can move in the meantime. */
+export interface Pursuit {
+    targetId: string;
+    distance: number;
+    model: MovementModel;
+    command?: MoveToCommand;
+    /** The step to the side in progress: it is completed even if there is already enough space. */
+    aside?: MoveToCommand;
+    /** The cell of the target when the path was found. */
+    goal?: string;
+    /** When the path can be looked for again. */
+    nextPlan: number;
+    waited: number;
+    near: boolean;
+    moved: boolean;
+    /** Only for `movement.approach`, which ends when the target is reached. */
+    end?: (result: MoveToResult) => void;
 }
 
 export interface Step {
@@ -62,6 +86,10 @@ export interface Actor {
     contacts: Map<string, boolean>;
     blockedBy?: string;
     locked: boolean;
+    /** The `movement.approach` in progress. */
+    approach?: Pursuit;
+    /** The state of the behavior described by `source`. */
+    behavior?: { source: object; pursuit?: Pursuit; command?: MoveToCommand; wait: number };
     /** The pending teleport. */
     teleport?: object;
     /** Seconds before the next point of the route. */
@@ -117,6 +145,16 @@ export function spatialOf(actor: Actor): SpatialData {
         store.data.characters[actor.id] = data;
     }
     return data;
+}
+
+/** It can't start any movement: it is locked, or someone is interacting with it. */
+export function isHeld(actor: Actor) {
+    return actor.locked || actor.id in store.data.interactions;
+}
+
+/** Where the character is, or where its current step ends. */
+export function destinationOf(actor: Actor): Vector {
+    return actor.step?.to ?? spatialOf(actor);
 }
 
 export function isSolid(actor: Actor) {
@@ -184,6 +222,33 @@ export function touches(
     }
     return cellsAt(actor, toCell(position, map), map).some((a) =>
         occupied.some((b) => a.x === b.x && a.y === b.y),
+    );
+}
+
+/**
+ * The space between two characters, if the first one is placed in `position`: cells in grid mode
+ * (1 is side by side), pixels in free mode.
+ */
+export function gapBetween(
+    actor: Actor,
+    position: Vector,
+    other: Actor,
+    map: RoomMap | undefined,
+): number {
+    const target = destinationOf(other);
+    if (config.mode === "free") {
+        const a = areaAt(actor, position, map);
+        const b = areaAt(other, target, map);
+        return Math.hypot(
+            Math.max(0, a.x - b.x - b.width, b.x - a.x - a.width),
+            Math.max(0, a.y - b.y - b.height, b.y - a.y - a.height),
+        );
+    }
+    const occupied = cellsAt(other, toCell(target, map), map);
+    return Math.min(
+        ...cellsAt(actor, toCell(position, map), map).flatMap((a) =>
+            occupied.map((b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)),
+        ),
     );
 }
 

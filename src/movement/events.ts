@@ -1,6 +1,7 @@
 import { config } from "@/core/config";
 import { isolate } from "@/core/errors";
 import type { Direction, MoveToResult, Vector } from "@/types";
+import type { ActivityInterface } from "@drincs/nqtr";
 import type { CharacterIdType } from "@drincs/pixi-vn/characters";
 
 interface BaseEvent {
@@ -30,6 +31,16 @@ export interface MovementEvents {
         readonly to: Vector;
         readonly roomId: string | undefined;
     };
+    /**
+     * The player enters the area of an NQTR activity with `trigger: "enter"`. RPGoria doesn't run
+     * the activity: call `activity.run(props)`.
+     */
+    activityEntered: BaseEvent & { readonly activity: ActivityInterface; readonly roomId: string };
+    /**
+     * A character reaches the one it is following. It is emitted again only after it has been far
+     * from it.
+     */
+    targetReached: BaseEvent & { readonly targetId: CharacterIdType };
     /** Emitted when `moveTo` ends by itself, not when it is cancelled. */
     moveToCompleted: BaseEvent & { readonly target: Vector; readonly result: MoveToResult };
     /** A character walks into another one. Emitted once per contact. */

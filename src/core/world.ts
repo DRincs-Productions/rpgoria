@@ -1,3 +1,6 @@
+import { bringFollowers, updateBehavior } from "@/behavior";
+import { updateCamera } from "@/camera";
+import { resetActivities, updateInteraction } from "@/interaction";
 import {
     characterLayerChildren,
     clearLayers,
@@ -44,6 +47,8 @@ declare module "@drincs/pixi-vn" {
 /** A saved game is being loaded: nothing must move. */
 let restoring = false;
 let previousRoomId: string | undefined;
+/** The player has just entered the room. */
+let hasEntered = false;
 
 /* Current room */
 
@@ -74,15 +79,21 @@ export function syncWorld() {
             return;
         }
         world.ready = true;
+        hasEntered = true;
+    }
+    // The player first, because the characters that follow it are placed near it.
+    const player = actors.get(config.player ?? "");
+    if (player && !player.present && !player.unplaceable) {
+        placePlayer(player);
+        resetActivities(player);
+    }
+    if (hasEntered && player?.present) {
+        hasEntered = false;
+        bringFollowers(player);
     }
     for (const actor of [...actors.values()]) {
-        if (actor.present || actor.unplaceable) {
-            continue;
-        }
-        if (isNpc(actor)) {
+        if (isNpc(actor) && !actor.present && !actor.unplaceable) {
             placeNpc(actor);
-        } else {
-            placePlayer(actor);
         }
     }
 }
@@ -229,12 +240,20 @@ export function updateWorld(deltaTime: number) {
         for (const actor of [...actors.values()]) {
             if (actors.get(actor.id) === actor) {
                 followRoute(actor, deltaTime);
+                updateBehavior(actor, deltaTime);
                 updateActor(actor, deltaTime);
+                updateInteraction(actor);
             }
         }
     }
+    refreshScreen(deltaTime);
+}
+
+/** Show the current state. */
+export function refreshScreen(deltaTime = 0) {
     flushViews(undefined, deltaTime);
     sortLayers();
+    updateCamera();
 }
 
 /** After a long pause (e.g. a hidden tab) the characters continue from where they were. */
@@ -263,7 +282,7 @@ export async function init(options: RpgoriaOptions = {}): Promise<void> {
         detach = () => ticker.remove(onTick);
     }
     syncWorld();
-    flushViews();
+    refreshScreen();
 }
 
 /** Stop everything, and enter the room again. */
@@ -277,6 +296,7 @@ function reset() {
     }
     world.roomId = null;
     world.ready = false;
+    world.session++;
     resetEvaluation();
 }
 
@@ -318,8 +338,7 @@ async function afterRestore() {
     } finally {
         restoring = false;
         syncWorld();
-        flushViews();
-        sortLayers();
+        refreshScreen();
     }
 }
 

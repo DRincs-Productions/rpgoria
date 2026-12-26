@@ -1,4 +1,5 @@
 import { config } from "@/core/config";
+import { store } from "@/core/state";
 import { cellCenter, cellSize, getRoomMap, type RoomMap, toCell } from "@/maps";
 import type { MoveToCancelReason, MoveToResult, MovementModel, Vector } from "@/types";
 import {
@@ -7,6 +8,8 @@ import {
     areaAt,
     facingOf,
     fitsInMap,
+    destinationOf,
+    isHeld,
     isSolid,
     type MoveToCommand,
     spatialOf,
@@ -32,6 +35,8 @@ export const world = {
     /** Whether the characters have been placed in the room. */
     ready: false,
     clock: 0,
+    /** Changes when a game is loaded, cleared or initialized again. */
+    session: 0,
 };
 
 export function currentMap(): RoomMap | undefined {
@@ -57,12 +62,19 @@ export function turn(actor: Actor, vector: Vector) {
 
 /* Collisions */
 
+/** Whoever follows a character never blocks its way, or it could close it in a corner. */
+function isObstacle(actor: Actor, other: Actor) {
+    const behavior = store.data.behaviors[other.id];
+    const isFollower = behavior?.kind === "follow" && behavior.targetId === actor.id;
+    return isSolid(actor) && isSolid(other) && !isFollower;
+}
+
 function blocks(actor: Actor, other: Actor): boolean {
     const known = actor.contacts.get(other.id);
     if (known !== undefined) {
         return known;
     }
-    const willBlock = isSolid(actor) && isSolid(other);
+    const willBlock = isObstacle(actor, other);
     let prevented = false;
     const decision = emit("characterEncounter", {
         characterId: actor.id,
@@ -127,14 +139,24 @@ export function isValidPosition(
     position: Vector,
     map: RoomMap | undefined,
     withCharacters: boolean,
+    ignored?: Actor,
 ): boolean {
-    return fitsInMap(actor, position, map) && !(withCharacters && isOccupied(actor, position, map));
+    return (
+        fitsInMap(actor, position, map) &&
+        !(withCharacters && isOccupied(actor, position, map, ignored))
+    );
 }
 
-function isOccupied(actor: Actor, position: Vector, map: RoomMap | undefined) {
+function isOccupied(
+    actor: Actor,
+    position: Vector,
+    map: RoomMap | undefined,
+    ignored: Actor | undefined,
+) {
     return others(actor).some(
         (other) =>
-            (actor.contacts.get(other.id) ?? (isSolid(actor) && isSolid(other))) &&
+            other !== ignored &&
+            (actor.contacts.get(other.id) ?? isObstacle(actor, other)) &&
             touches(actor, position, other, map),
     );
 }
@@ -177,14 +199,17 @@ interface Plan {
     reaches: boolean;
 }
 
-/** Find a path from where the character is, or from where its current step ends. */
-export function plan(actor: Actor, target: Vector, withCharacters: boolean): Plan {
+/**
+ * Find a path from where the character is, or from where its current step ends.
+ * @param ignored A character that is not an obstacle, because it is the one to reach.
+ */
+export function plan(actor: Actor, target: Vector, withCharacters: boolean, ignored?: Actor): Plan {
     const map = currentMap();
     const grid = config.mode === "grid";
-    const from = actor.step?.to ?? spatialOf(actor);
+    const from = destinationOf(actor);
     const start = toCell(from, map);
     const goal = toCell(target, map);
-    const exactIsFree = isValidPosition(actor, target, map, withCharacters);
+    const exactIsFree = isValidPosition(actor, target, map, withCharacters, ignored);
     const { cells, reachesGoal } = findPath({
         start,
         goal,
@@ -199,7 +224,7 @@ export function plan(actor: Actor, target: Vector, withCharacters: boolean): Pla
               },
         isFree: (cell) =>
             (exactIsFree && cell.x === goal.x && cell.y === goal.y) ||
-            isValidPosition(actor, cellCenter(cell, map), map, withCharacters),
+            isValidPosition(actor, cellCenter(cell, map), map, withCharacters, ignored),
     });
     const path = cells.map((cell) => cellCenter(cell, map));
     const reaches = reachesGoal && exactIsFree;
@@ -212,7 +237,7 @@ export function plan(actor: Actor, target: Vector, withCharacters: boolean): Pla
             path.push({ x: target.x, y: target.y });
         }
     }
-    return { path: straighten(actor, from, path, map, withCharacters), reaches };
+    return { path: straighten(actor, from, path, map, withCharacters, ignored), reaches };
 }
 
 /** Remove the points that can be skipped by walking in a straight line. */
@@ -222,12 +247,13 @@ function straighten(
     path: Vector[],
     map: RoomMap | undefined,
     withCharacters: boolean,
+    ignored: Actor | undefined,
 ): Vector[] {
     const result: Vector[] = [];
     let anchor: Vector = from;
     for (let i = 0; i < path.length; i++) {
         const next = path[i + 1];
-        if (next && isLineFree(actor, anchor, next, map, withCharacters)) {
+        if (next && isLineFree(actor, anchor, next, map, withCharacters, ignored)) {
             continue;
         }
         result.push(path[i]);
@@ -242,6 +268,7 @@ function isLineFree(
     to: Vector,
     map: RoomMap | undefined,
     withCharacters: boolean,
+    ignored: Actor | undefined,
 ) {
     const area = areaAt(actor, from, map);
     const samples = Math.ceil(
@@ -253,7 +280,7 @@ function isLineFree(
             x: from.x + ((to.x - from.x) * i) / samples,
             y: from.y + ((to.y - from.y) * i) / samples,
         };
-        if (!isValidPosition(actor, point, map, withCharacters)) {
+        if (!isValidPosition(actor, point, map, withCharacters, ignored)) {
             return false;
         }
     }
@@ -272,6 +299,7 @@ function ensurePath(actor: Actor, command: MoveToCommand): boolean {
     if (found.reaches) {
         command.path = found.path;
         command.toNearest = false;
+        showMarker(command, command.target);
         return true;
     }
     if (command.waited < MAX_WAIT_SECONDS && plan(actor, command.target, false).reaches) {
@@ -287,15 +315,27 @@ function ensurePath(actor: Actor, command: MoveToCommand): boolean {
     }
     command.path = found.path;
     command.toNearest = true;
+    showMarker(command, found.path[found.path.length - 1]);
     return true;
+}
+
+export function showMarker({ marker }: MoveToCommand, { x, y }: Vector) {
+    if (marker) {
+        marker.x = x;
+        marker.y = y;
+        marker.visible = true;
+    }
 }
 
 export function endMoveTo(actor: Actor, command: MoveToCommand, result: MoveToResult) {
     if (actor.command === command) {
         actor.command = undefined;
     }
+    if (command.marker) {
+        command.marker.visible = false;
+    }
     command.end(result);
-    if (result.status !== "cancelled") {
+    if (result.status !== "cancelled" && !command.silent) {
         emit("moveToCompleted", { characterId: actor.id, target: { ...command.target }, result });
     }
 }
@@ -312,11 +352,15 @@ export function cancelCommand(actor: Actor, reason: MoveToCancelReason) {
     if (command?.kind === "moveTo") {
         endMoveTo(actor, command, { status: "cancelled", reason });
     }
+    const { approach } = actor;
+    actor.approach = undefined;
+    approach?.end?.({ status: "cancelled", reason });
 }
 
 /** Stop immediately, even in the middle of a step: the character goes back to its logical position. */
 export function halt(actor: Actor, reason: MoveToCancelReason) {
     cancelCommand(actor, reason);
+    actor.behavior = undefined;
     const wasMoving = actor.moving;
     actor.step = undefined;
     actor.speed = 0;
@@ -354,6 +398,13 @@ function moveLogical(actor: Actor, to: Vector) {
         fromCell: toCell(from, map),
         toCell: toCell(to, map),
     });
+    onMoved?.(actor);
+}
+
+let onMoved: ((actor: Actor) => void) | undefined;
+/** Called after each change of position due to a movement. */
+export function setOnMoved(handler: (actor: Actor) => void) {
+    onMoved = handler;
 }
 
 function markMoving(actor: Actor, model: MovementModel) {
@@ -401,7 +452,7 @@ function startStep(actor: Actor, vector: Vector, model: MovementModel): boolean 
 
 /** Grid mode: start what the character has to do, if it is not already in the middle of a step. */
 export function startNextStep(actor: Actor): boolean {
-    if (actor.step || actor.locked || !actor.present || !world.ready) {
+    if (actor.step || isHeld(actor) || !actor.present || !world.ready) {
         return false;
     }
     const { command, buffered } = actor;
@@ -525,7 +576,7 @@ function updateFree(actor: Actor, deltaTime: number) {
     let obstacle: Obstacle | undefined;
     let intended: Vector | undefined;
 
-    if (command && !actor.locked) {
+    if (command && !isHeld(actor)) {
         const { speed, acceleration } = command.model;
         actor.speed = acceleration
             ? Math.min(speed, actor.speed + acceleration * deltaTime)
@@ -609,7 +660,7 @@ export function updateActor(actor: Actor, deltaTime: number) {
         return;
     }
     const { command } = actor;
-    if (command?.kind === "moveTo" && command.cooldown > 0 && !actor.locked) {
+    if (command?.kind === "moveTo" && command.cooldown > 0 && !isHeld(actor)) {
         command.cooldown -= deltaTime;
         command.waited += deltaTime;
     }

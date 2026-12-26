@@ -5,6 +5,8 @@ import { warn } from "./errors";
 export type MovementMode = "grid" | "free";
 export type UpdateMode = "auto" | "manual";
 
+export type CameraAxis = "both" | "x" | "y";
+
 export interface RpgoriaOptions {
     /**
      * The id of the character controlled by the player. Its room is always the NQTR current room.
@@ -41,6 +43,13 @@ export interface RpgoriaOptions {
          */
         secondsPerTimeUnit?: number;
     };
+    camera?: {
+        /**
+         * The directions in which the camera moves.
+         * @default "both"
+         */
+        axis?: CameraAxis;
+    };
 }
 
 const DEFAULT_MODELS: MovementModel[] = [
@@ -56,10 +65,11 @@ export const config = {
     cellSize: 32,
     solidCharacters: true,
     secondsPerTimeUnit: 60,
+    cameraAxis: "both" as CameraAxis,
     models: new Map(DEFAULT_MODELS.map((m) => [m.id, m])),
 };
 
-export function applyOptions({ player, movement = {}, routine = {} }: RpgoriaOptions) {
+export function applyOptions({ player, movement = {}, routine = {}, camera = {} }: RpgoriaOptions) {
     config.initialized = true;
     config.player = player;
     config.mode = movement.mode ?? "free";
@@ -67,6 +77,7 @@ export function applyOptions({ player, movement = {}, routine = {} }: RpgoriaOpt
     config.cellSize = movement.cellSize ?? 32;
     config.solidCharacters = movement.solidCharacters ?? true;
     config.secondsPerTimeUnit = routine.secondsPerTimeUnit ?? 60;
+    config.cameraAxis = camera.axis ?? "both";
     config.models = new Map([...DEFAULT_MODELS, ...(movement.models ?? [])].map((m) => [m.id, m]));
 }
 

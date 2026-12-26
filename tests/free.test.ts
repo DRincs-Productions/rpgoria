@@ -159,29 +159,29 @@ describe("free", () => {
         vi.restoreAllMocks();
     });
 
-    test("the keyboard moves, runs and stops on blur", () => {
-        const release = movement.bindKeyboard("mc");
-        const key = (type: string, code: string) =>
-            window.dispatchEvent(new KeyboardEvent(type, { code }));
-        key("keydown", "ArrowLeft");
+    test("the controls remember what is held", () => {
+        const controls = movement.createControls("mc");
+        controls.press("left");
+        controls.press("left");
         run(0.1);
         expect(state("mc").position?.x).toBeCloseTo(40);
-        key("keydown", "ShiftLeft");
+        controls.setRunning(true);
         run(0.1);
         expect(state("mc").position?.x).toBeCloseTo(20);
         expect(state("mc").movementId).toBe("run");
-        window.dispatchEvent(new Event("blur"));
+        controls.releaseAll();
         run(0.02);
         expect(state("mc").isMoving).toBe(false);
-        // The keys held during a lock work again after it.
+        // The directions held during a lock work again after it.
         movement.lock("mc");
-        key("keydown", "KeyD");
+        controls.press("right");
         run(0.1);
         expect(state("mc").position?.x).toBeCloseTo(20);
         movement.unlock("mc");
         run(0.1);
         expect(state("mc").position?.x).toBeCloseTo(30);
-        release();
+        controls.dispose();
+        controls.press("right");
         run(0.1);
         expect(state("mc").position?.x).toBeCloseTo(30);
     });

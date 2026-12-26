@@ -4,13 +4,10 @@
 
 - [ ] **Simulazione semplificata degli NPC fuori camera nella mappa corrente** (API 121, futura opzione B). Valutare un aggiornamento logico più leggero degli NPC non visibili dalla camera, preservando coerenza di routine NQTR, posizione, tempi/velocità e collisioni quando necessario. La prima implementazione mantiene invece la simulazione completa degli NPC fuori camera (API 121 A). Definire in una futura API criteri di attivazione, sincronizzazione e gestione delle transizioni dentro/fuori camera prima di implementare.
 
-## Comportamenti NPC futuri (da progettare)
+## Comportamenti NPC (API 122): fatti
 
-- [ ] **Inseguimento di un bersaglio mobile** (API 122): comportamento NPC per inseguire il protagonista o altri personaggi, con aggiornamento del percorso e gestione di ostacoli, velocità e condizioni di arresto. Attivabile dal developer tramite trigger personalizzati.
-- [ ] **Avvicinamento a un personaggio o bersaglio** (API 122): comportamento di avvicinamento con distanza di arrivo configurabile e rispetto di movimento e collisioni.
-- [ ] **Movimento casuale naturale** (API 122): esplorazione/wandering credibile, con scelta di destinazioni, pause e cambi di direzione non meccanici, compatibile con griglia e movimento libero.
-
-Questi comportamenti sono idee per implementazioni successive, non API confermate né funzionalità da realizzare subito.
+Inseguimento, avvicinamento e movimento casuale: `rpgoria.behavior` e `movement.approach` (API 223–225 in
+[002](handoffs/002-movement-implementation.md)).
 
 ## Strategie future configurabili per destinazioni irraggiungibili (API 128)
 
@@ -32,5 +29,12 @@ Questo è un promemoria progettuale per **NQTR** registrato nel repository Rpgor
 ## Mappe e telecamera
 
 - [ ] **Adapter LDtk** e **Paper Maker**: come `@drincs/rpgoria/tiled`, da file a `RoomMapData`. Per ora i dati vanno convertiti a mano.
-- [ ] **Telecamera per mappe più grandi dello schermo**: Scrolloria ne ha una (solo orizzontale); valutare se portarla in Rpgoria con la `y`.
+- [ ] **Zone delle attività disegnate in Tiled**: oggi `rpg.x` e `rpg.y` di `RpgActivity` si scrivono nel codice.
 - [ ] **Mappe Tiled infinite o compresse**: oggi danno un errore che spiega come esportarle.
+
+## Rimandati dall'utente
+
+- [ ] **Terreni**: sporgenze da cui si scende soltanto, scale, ghiaccio, acqua, oggetti da spingere.
+- [ ] **Ambiente**: tile animati, suoni dei passi, erba alta con incontri casuali.
+- [ ] **Comandi per ink**. Prima chiedere se serve una skill separata (vedi `AGENTS.md`).
+- [ ] **Esempi per touch e gamepad**: le funzioni ci sono (`movement.createControls`), mancano gli esempi.

@@ -35,8 +35,7 @@ primo documento lasciava dei buchi: sono di Claude, su delega dell'utente, e si 
 - **API 209 — `moveTo` bloccato da un personaggio.** Attende al massimo 3 secondi, riprovando ogni 0,25, poi va al
   punto più vicino. `unreachable` se nessun punto è più vicino o se il personaggio è assente.
 - **API 210 — `setDirection`.** Accetta anche un vettore. `"stop"` non annulla un `moveTo`.
-- **API 211 — Tastiera.** `movement.bindKeyboard`: frecce, WASD, Shift per correre. Si ferma se la pagina perde il
-  focus e ignora i tasti mentre si scrive in un campo.
+- **API 211 — Tastiera.** Sostituita dall'API 221.
 - **API 212 — Dialoghi.** `movement.lock` / `unlock`, `movement.face`. Un `moveTo` interrotto riprende dopo lo sblocco.
 - **API 213 — Pareggio diagonale (API 31).** Vince l'asse precedente se compatibile, altrimenti quello orizzontale.
 - **API 214 — Incontri.** Un gestore di `characterEncounter` può restituire `{ block }`; vince l'ultima decisione.
@@ -44,7 +43,32 @@ primo documento lasciava dei buchi: sono di Claude, su delega dell'utente, e si 
   `Game.clear` li svuota.
 - **API 216 — Tiled.** Entry separata `@drincs/rpgoria/tiled`. Muri con la proprietà booleana `collides`.
 - **API 217 — Scrolloria.** Include Rpgoria nel bundle e ha una propria API con la sola `x`. **Nessun salto**, per
-  decisione dell'utente. I personaggi si attraversano se non sono `solid`. La telecamera è solo in Scrolloria.
+  decisione dell'utente. I personaggi si attraversano se non sono `solid`. La telecamera è quella di Rpgoria (API 218).
+
+## Seconda parte: telecamera, interazione, comportamenti
+
+Le richieste sono dell'utente; i dettagli sono scelte di Claude e si possono cambiare.
+
+- **API 218 — Telecamera.** `camera` segue la posizione visiva, sta nei limiti della mappa e centra quelle più piccole
+  dello schermo. Muove solo i layer creati da Rpgoria (`parallax`, `zoom`). Scrolloria la usa con `camera.axis: "x"`.
+- **API 219 — Interazione (utente).** Rpgoria ferma l'NPC e lo gira verso chi interagisce; tutto il resto è del dev.
+  L'interazione è salvata, perché di solito si salva durante un dialogo: va chiusa con `interaction.end`.
+- **API 220 — Zone e porte.** NQTR ha i commitment `automatic`, che partono con la Room, ma nulla legato a un punto.
+  `RpgActivity` è quindi un'attività NQTR con un'area: NQTR decide quando è disponibile, Rpgoria emette
+  `activityEntered`, il dev chiama `run`. Nessuna modifica a NQTR.
+- **API 221 — Tasti (utente).** La libreria non ascolta nessun tasto. `movement.createControls` riceve `press` e
+  `release` da qualsiasi dispositivo e ricorda le direzioni tenute premute.
+- **API 222 — Clic (utente).** Lo abilita il dev con `camera.toMap`, `characters.getAt`, `movement.approach` e
+  l'opzione `marker` di `moveTo`. Il segnalino sta in un layer con `saved: false`.
+- **API 223 — Seguire e inseguire.** Un solo comportamento, `behavior.follow`, con l'evento `targetReached`. Chi segue
+  non blocca mai chi è seguito, altrimenti potrebbe chiuderlo in un angolo; poi si sposta di lato.
+- **API 224 — Compagno tra le Room.** `betweenRooms` usa il commitment temporaneo dei teletrasporti, senza scadenza.
+  Non compare mai sopra una porta, se c'è un'altra cella libera.
+- **API 225 — Passeggiata casuale.** `behavior.wander`, o `wander` in un `RpgCommitment` a fine percorso.
+- **API 226 — Precedenze.** Un comando del gioco viene prima del comportamento, che poi riprende. Una nuova attività
+  NQTR lo termina, tranne che con `betweenRooms`.
+- **API 227 — Cambio Room con effetti (utente).** `rpgoria.changeRoom` aspetta `onLeave` e `onEnter`, scritte dal dev.
+  `onEnter` parte anche se qualcosa va storto, così lo schermo non resta coperto.
 
 ## Limiti noti
 

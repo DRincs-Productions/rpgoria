@@ -334,6 +334,17 @@ describe("behaviors", () => {
         expect(state("emma")).toMatchObject({ roomId: "village", isPresent: false });
     });
 
+    test("a companion doesn't stop on a door", async () => {
+        await start("grid", { characters: { mc: { position: cell(4, 2) }, liam: {} } });
+        rpgoria.maps.register("yard", { columns: 10, rows: 10 });
+        rpgoria.behavior.follow("liam", "mc", { betweenRooms: true });
+        // The door is above the player, the first place that is looked at.
+        await movement.teleport("mc", { ...cell(5, 1), roomId: "yard" });
+        run(0.02);
+        expect(distance("liam", "mc")).toBe(1);
+        expect(cellOf("liam")).not.toEqual([5, 0]);
+    });
+
     test("a command has the precedence, a new activity ends the behavior", async () => {
         await start("grid", { characters: { mc: { position: cell(0, 0) }, emma: {} } });
         rpgoria.behavior.follow("emma", "mc");

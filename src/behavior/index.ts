@@ -1,3 +1,4 @@
+import { activitiesAt } from "@/interaction";
 import { config, resolveModel } from "@/core/config";
 import { reportError, warn } from "@/core/errors";
 import { type BehaviorData, store } from "@/core/state";
@@ -98,22 +99,27 @@ function endApproach(actor: Actor, pursuit: Pursuit, result: MoveToResult) {
     }
 }
 
+/** The free cell next to a position, if possible not the one of a door. */
+function cellBeside(actor: Actor, position: Vector): Vector | undefined {
+    const map = currentMap();
+    const { x, y } = toCell(position, map);
+    const free = Object.values(VECTORS)
+        .map((vector) => cellCenter({ x: x + vector.x, y: y + vector.y }, map))
+        .filter((point) => isValidPosition(actor, point, map, true));
+    return free.find((point) => activitiesAt(point).length === 0) ?? free[0];
+}
+
 /** The target stopped where the character is: leave it the place. */
 function stepAside(actor: Actor, pursuit: Pursuit, target: Actor) {
     if (actor.command || actor.step || target.moving || world.clock < pursuit.nextPlan) {
         return;
     }
     pursuit.nextPlan = world.clock + PLAN_SECONDS;
-    const map = currentMap();
-    const { x, y } = toCell(destinationOf(actor), map);
-    for (const vector of Object.values(VECTORS)) {
-        const point = cellCenter({ x: x + vector.x, y: y + vector.y }, map);
-        if (isValidPosition(actor, point, map, true)) {
-            pursuit.command = silentCommand(point, [point], pursuit.model);
-            pursuit.aside = pursuit.command;
-            actor.command = pursuit.command;
-            return;
-        }
+    const point = cellBeside(actor, destinationOf(actor));
+    if (point) {
+        pursuit.command = silentCommand(point, [point], pursuit.model);
+        pursuit.aside = pursuit.command;
+        actor.command = pursuit.command;
     }
 }
 
@@ -327,7 +333,7 @@ export function bringFollowers(player: Actor) {
             data.targetId === player.id &&
             roomOf(id) !== roomId
         ) {
-            const { x, y } = spatialOf(player);
+            const { x, y } = cellBeside(actor, spatialOf(player)) ?? spatialOf(player);
             moveToRoom(actor, roomId, { x, y }, {});
         }
     }

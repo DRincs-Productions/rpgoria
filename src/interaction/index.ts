@@ -15,7 +15,7 @@ import {
 import { currentMap, setOnMoved, world } from "@/movement/engine";
 import { emit } from "@/movement/events";
 import { commitmentOf, isNpc } from "@/routine";
-import type { Rect } from "@/types";
+import type { Rect, Vector } from "@/types";
 import { type ActivityInterface, type CommitmentInterface, RegisteredRooms } from "@drincs/nqtr";
 import type { CharacterIdType } from "@drincs/pixi-vn/characters";
 import type { ActivityPlacement } from "./RpgActivity";
@@ -70,8 +70,8 @@ function activitiesOf(trigger: "enter" | "interact") {
 /** The areas where the player already is: it must leave them before entering again. */
 let inside = new Set<string>();
 
-function reached(player: Actor) {
-    const { x, y } = spatialOf(player);
+/** The activities that start when the player walks into a point. */
+export function activitiesAt({ x, y }: Vector) {
     return activitiesOf("enter").filter(
         ({ area }) =>
             x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height,
@@ -80,14 +80,16 @@ function reached(player: Actor) {
 
 /** The player has been put somewhere: the area where it is does not count as entered. */
 export function resetActivities(player: Actor) {
-    inside = new Set(player.present ? reached(player).map(({ activity }) => activity.id) : []);
+    inside = new Set(
+        player.present ? activitiesAt(spatialOf(player)).map(({ activity }) => activity.id) : [],
+    );
 }
 
 setOnMoved((actor) => {
     if (isNpc(actor) || !actor.present) {
         return;
     }
-    const found = reached(actor);
+    const found = activitiesAt(spatialOf(actor));
     const entered = found.filter(({ activity }) => !inside.has(activity.id));
     inside = new Set(found.map(({ activity }) => activity.id));
     for (const { activity } of entered) {

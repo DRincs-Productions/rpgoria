@@ -22,6 +22,7 @@ CHARACTERS = {
     "mc": {"hair": (92, 58, 40), "shirt": (52, 120, 200), "legs": (54, 58, 92), "long": False},
     "emma": {"hair": (214, 120, 52), "shirt": (196, 64, 96), "legs": (122, 48, 88), "long": True},
     "liam": {"hair": (48, 48, 64), "shirt": (76, 150, 90), "legs": (96, 72, 56), "long": False},
+    "nora": {"hair": (232, 206, 120), "shirt": (150, 110, 200), "legs": (70, 66, 110), "long": True},
 }
 
 
@@ -235,19 +236,54 @@ def make_tree():
     return tree
 
 
+def make_sign():
+    sign = Image.new("RGBA", (16, 16), CLEAR)
+    draw = ImageDraw.Draw(sign)
+    draw.rectangle((7, 9, 8, 15), fill=(116, 78, 52), outline=OUTLINE)
+    draw.rectangle((1, 1, 14, 10), fill=(190, 140, 92), outline=OUTLINE)
+    draw.line((4, 4, 11, 4), fill=(96, 62, 44))
+    draw.line((4, 7, 9, 7), fill=(96, 62, 44))
+    return sign
+
+
+def make_marker():
+    marker = Image.new("RGBA", (16, 16), CLEAR)
+    draw = ImageDraw.Draw(marker)
+    for color, inset in ((OUTLINE, 1), ((255, 236, 130, 255), 2)):
+        low, high = inset, 15 - inset
+        for x, dx in ((low, 1), (high, -1)):
+            for y, dy in ((low, 1), (high, -1)):
+                draw.line((x, y, x + 3 * dx, y), fill=color)
+                draw.line((x, y, x, y + 3 * dy), fill=color)
+    return marker
+
+
+# Larger than the screen (20 x 12 cells), so that the camera moves.
 VILLAGE = [
-    "gggggggggggggggggwww",
-    "gfgggggggggfggggwwww",
-    "gggrrrrrggggggggggww",
-    "gggrrrrrgggggggfggww",
-    "gggaiadaggggggggggww",
-    "ggggggpggfgggggggggw",
-    "gfggggppppppppppgggg",
-    "ggggggpggggggggpgggg",
-    "ggggggpgggfggggpggfg",
-    "gggfggppppppppppgggg",
-    "gggggggggggggggggfgg",
-    "ggfggggggggggggggggg",
+    "gggggggggggggggggwwwwwwggggggggggggggggg",
+    "gfgggggggggfggggwwwwwwwggfgggggggggggggg",
+    "gggrrrrrggggggggggwwwwwggggggggggfgggggg",
+    "gggrrrrrgggggggfggwwwwwggggfgggggggggggg",
+    "gggaiadaggggggggggwwwwwggggggggggggggggg",
+    "ggggggpggfgggggggggwwwwgggggggfggggggggg",
+    "gfggggppppppppppgggggggggggggggggggggggg",
+    "ggggggpggggggggpggggggggggggggggggggfggg",
+    "ggggggpgggfggggpggfggggggggggggggggggggg",
+    "gggfggppppppppppppppppppppppppppppgggggg",
+    "ggggggggggpggggggfgggggggggggggggpgggggg",
+    "ggfgggggggpggggggggggggggggggggggpgggfgg",
+    "ggggggggggpgggggwwwwggggfggfgggggpgggggg",
+    "ggggggfgggpggggwwwwwwwggggggggfggpgggggg",
+    "ggggggggggpgggwwwwwwwwwgggfggggggpgggggg",
+    "ggggfgggggpgggwwwwwwwwwggggggggfgpgggggg",
+    "ggggggggggpggggwwwwwwwgggggggfgggpgggggg",
+    "ggggggggggpggggggwwwggggggfggggggpggfggg",
+    "ggfgggggggpgggggggggfggggggggggggpgggggg",
+    "ggggggggggpggggggggggggggggggggggpgggggg",
+    "ggggggggggppppppppppppppppppppppppgggggg",
+    "gggggggggggggggfgggggggggggggggggggggggg",
+    "ggggggfgggggggggggggggggggggfggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggg",
 ]
 HOUSE = [
     "xxxxxxxxxxxxxxxxxxxx",
@@ -407,6 +443,8 @@ def main():
     if kind == "scroll":
         make_scroll(folder)
         return
+    make_sign().save(folder / "sign.png")
+    make_marker().save(folder / "marker.png")
     tiles = make_tiles()
     sheet = Image.new("RGBA", (TILE * len(tiles), TILE))
     for i, (_, tile, _) in enumerate(tiles):

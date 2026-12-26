@@ -25,6 +25,28 @@ body {
     aspect-ratio: 5 / 3;
     image-rendering: pixelated;
 }
+#curtain {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: #0d0c14;
+    opacity: 0;
+    pointer-events: none;
+}
+#dialogue {
+    position: absolute;
+    inset: auto 10% 6%;
+    z-index: 2;
+    padding: 0.8rem 1rem;
+    border: 2px solid #ece9f5;
+    border-radius: 0.6rem;
+    background: #262435;
+    font-size: 1.1rem;
+    white-space: pre-line;
+}
+.hint {
+    color: #ffec82;
+}
 .panel {
     box-sizing: border-box;
     height: 100vh;

@@ -1,13 +1,21 @@
 import { navigator, timeTracker } from "@drincs/nqtr";
-import { type MovementMode, movement, rpgoria } from "@drincs/rpgoria";
+import { camera, type InteractionTarget, type MovementMode, movement, rpgoria } from "@drincs/rpgoria";
 import { useEffect, useState } from "react";
 import { advanceTime, hasSave, load, save } from "./scene";
+import { TRANSITIONS, transition } from "./transitions";
 import { CHARACTERS } from "./world";
 
 interface Props {
     mode: MovementMode;
     /** Receive the messages of the game. */
     subscribe: (listener: (message: string) => void) => () => void;
+}
+
+function describe(target: InteractionTarget | undefined) {
+    if (!target) {
+        return "Nothing in front of you";
+    }
+    return target.kind === "character" ? `Talk to ${target.characterId}` : target.activity.id;
 }
 
 export default function App({ mode, subscribe }: Props) {
@@ -39,7 +47,11 @@ export default function App({ mode, subscribe }: Props) {
     return (
         <aside className="panel">
             <h1>RPGoria playground</h1>
-            <p>Arrows or WASD to walk, Shift to run, click to go somewhere. Enter the red house.</p>
+            <p>
+                Arrows or WASD to walk, Shift to run, Space to talk. Click to go somewhere, or on a
+                character to talk to it.
+            </p>
+            <p className="hint">{describe(rpgoria.interaction.find())}</p>
 
             <h2>Movement</h2>
             {(["grid", "free"] as const).map((item) => (
@@ -99,6 +111,55 @@ export default function App({ mode, subscribe }: Props) {
             <button type="button" onClick={() => rpgoria.routine.continue("emma")}>
                 Resume Emma's route
             </button>
+
+            <h2>Behaviors</h2>
+            <button type="button" onClick={() => rpgoria.behavior.follow("emma", "mc", { movement: "run" })}>
+                Emma chases you
+            </button>
+            <button type="button" onClick={() => rpgoria.behavior.follow("liam", "mc", { betweenRooms: true })}>
+                Liam follows you
+            </button>
+            <button type="button" onClick={() => rpgoria.behavior.stop("liam")}>
+                Liam goes back
+            </button>
+
+            <h2>Camera</h2>
+            {CHARACTERS.map((id) => (
+                <button
+                    key={id}
+                    type="button"
+                    disabled={camera.target === id}
+                    onClick={() => camera.follow(id)}
+                >
+                    {id}
+                </button>
+            ))}
+            {[1, 2].map((zoom) => (
+                <button
+                    key={zoom}
+                    type="button"
+                    disabled={camera.zoom === zoom}
+                    onClick={() => {
+                        camera.zoom = zoom;
+                    }}
+                >
+                    x{zoom}
+                </button>
+            ))}
+
+            <h2>Room transition</h2>
+            {TRANSITIONS.map((name) => (
+                <button
+                    key={name}
+                    type="button"
+                    disabled={transition.current === name}
+                    onClick={() => {
+                        transition.current = name;
+                    }}
+                >
+                    {name}
+                </button>
+            ))}
 
             <h2>Save</h2>
             <button type="button" onClick={save}>

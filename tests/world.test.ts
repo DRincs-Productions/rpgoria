@@ -116,6 +116,38 @@ describe("camera", () => {
         expect(camera.toScreen({ x: 55, y: 55 })).toEqual({ x: 20, y: 30 });
     });
 
+    test("the smooth zoom reaches its value, and close calls add up", async () => {
+        await movement.teleport("mc", cell(5, 5));
+        camera.zoomBy(2);
+        expect(camera.zoom).toBe(1);
+        run(0.04);
+        expect(camera.zoom).toBeGreaterThan(1);
+        expect(camera.zoom).toBeLessThan(2);
+        camera.zoomBy(2);
+        run(1);
+        expect(camera.zoom).toBe(4);
+        camera.zoomTo(3);
+        camera.zoom = 1;
+        run(1);
+        expect(camera.zoom).toBe(1);
+        camera.zoomBy(Number.NaN);
+        camera.zoomBy(0);
+        run(1);
+        expect(camera.zoom).toBe(1);
+    });
+
+    test("the zoom keeps the center of the screen, for the background too", () => {
+        const sky = rpgoria.layers.create("sky", { parallax: 0 });
+        camera.x = 30;
+        camera.y = 20;
+        const center = camera.toMap({ x: 20, y: 30 });
+        camera.zoom = 2;
+        expect(camera.toMap({ x: 20, y: 30 })).toEqual(center);
+        expect([sky.x, sky.y]).toEqual([-20, -30]);
+        camera.zoom = 1;
+        expect([camera.x, camera.y, sky.x, sky.y]).toEqual([30, 20, 0, 0]);
+    });
+
     test("it is saved with the parallax", async () => {
         rpgoria.layers.create("sky", { parallax: 0.5 });
         await movement.teleport("mc", cell(5, 5));

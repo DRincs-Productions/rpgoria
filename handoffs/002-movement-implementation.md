@@ -69,6 +69,9 @@ Le richieste sono dell'utente; i dettagli sono scelte di Claude e si possono cam
   NQTR lo termina, tranne che con `betweenRooms`.
 - **API 227 — Cambio Room con effetti (utente).** `rpgoria.changeRoom` aspetta `onLeave` e `onEnter`, scritte dal dev.
   `onEnter` parte anche se qualcosa va storto, così lo schermo non resta coperto.
+- **API 228 — Zoom (utente).** `camera.zoomTo` e `zoomBy` sono graduali; la rotella la collega il dev. Lo zoom tiene
+  fermo il centro dello schermo, anche per gli sfondi in parallasse; in Scrolloria tiene fermo il bordo inferiore,
+  dove c'è il terreno. Limiti in `init` (`minZoom`, `maxZoom`): nessuno in Rpgoria, da 1 a 4 in Scrolloria.
 
 ## Limiti noti
 

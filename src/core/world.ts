@@ -256,7 +256,7 @@ export function updateWorld(deltaTime: number) {
 export function refreshScreen(deltaTime = 0) {
     flushViews(undefined, deltaTime);
     sortLayers();
-    updateCamera();
+    updateCamera(deltaTime);
 }
 
 /** After a long pause (e.g. a hidden tab) the characters continue from where they were. */

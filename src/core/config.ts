@@ -49,6 +49,10 @@ export interface RpgoriaOptions {
          * @default "both"
          */
         axis?: CameraAxis;
+        /** The smallest value of `camera.zoom`. @default no limit */
+        minZoom?: number;
+        /** The largest value of `camera.zoom`. @default no limit */
+        maxZoom?: number;
     };
 }
 
@@ -66,6 +70,8 @@ export const config = {
     solidCharacters: true,
     secondsPerTimeUnit: 60,
     cameraAxis: "both" as CameraAxis,
+    minZoom: 0,
+    maxZoom: Number.POSITIVE_INFINITY,
     models: new Map(DEFAULT_MODELS.map((m) => [m.id, m])),
 };
 
@@ -78,6 +84,8 @@ export function applyOptions({ player, movement = {}, routine = {}, camera = {} 
     config.solidCharacters = movement.solidCharacters ?? true;
     config.secondsPerTimeUnit = routine.secondsPerTimeUnit ?? 60;
     config.cameraAxis = camera.axis ?? "both";
+    config.minZoom = camera.minZoom ?? 0;
+    config.maxZoom = camera.maxZoom ?? Number.POSITIVE_INFINITY;
     config.models = new Map([...DEFAULT_MODELS, ...(movement.models ?? [])].map((m) => [m.id, m]));
 }
 

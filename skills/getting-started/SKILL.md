@@ -55,6 +55,7 @@ It follows the player and moves the layers made with `rpgoria.layers.create`. A 
 centered.
 
 - `camera.follow(id)`; setting `camera.x` or `camera.y` stops following; `camera.zoom = 2` enlarges the layers.
+- Smooth zoom: `camera.zoomBy(factor)`, `camera.zoomTo(value)`; limits: `camera: { minZoom, maxZoom }` in `rpgoria.init`.
 - `parallax` in the options of a layer: 0 is still, 1 is the default.
 - Convert the pointer with `camera.toMap(point)`, never with the raw position on the canvas.
 - Don't set the position of these layers. For the HUD use the UI, or `canvas.layers.add`.

@@ -53,6 +53,8 @@ export interface CameraData {
     x: number;
     y: number;
     zoom: number;
+    /** The zoom that the camera is smoothly reaching. */
+    zoomGoal?: number;
     /** The character to follow: `undefined` is the player, `null` is nobody. */
     target?: string | null;
 }

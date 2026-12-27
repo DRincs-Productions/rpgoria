@@ -149,12 +149,20 @@ export function removeViews(characterId: string) {
 
 /* Camera */
 
-/** Move the layers according to the point of the map in the top left corner of the screen. */
-export function moveLayers({ x, y }: { x: number; y: number }, zoom: number) {
+/**
+ * Move the layers according to the point of the map in the top left corner of the screen.
+ * @param still The point in the same corner for a layer that doesn't follow the camera: with a zoom
+ * it isn't 0, or the background would slide sideways while the camera zooms.
+ */
+export function moveLayers(
+    { x, y }: { x: number; y: number },
+    zoom: number,
+    still: { x: number; y: number },
+) {
     for (const { container, parallax } of records.filter(isInCanvas)) {
         // Whole pixels, or the pixel art would flicker. The sum avoids -0.
-        container.x = 0 - Math.round(x * parallax * zoom);
-        container.y = 0 - Math.round(y * parallax * zoom);
+        container.x = 0 - Math.round((x * parallax + still.x * (1 - parallax)) * zoom);
+        container.y = 0 - Math.round((y * parallax + still.y * (1 - parallax)) * zoom);
         container.scale.set(zoom);
     }
 }

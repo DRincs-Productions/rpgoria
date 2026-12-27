@@ -155,11 +155,13 @@ export interface InteractionOptions {
      * @default one cell in grid mode, half a cell in free mode
      */
     reach?: number;
+    /** Ignore what it returns `false` for, and look for something else. */
+    filter?: (target: InteractionTarget) => boolean;
 }
 
 function find(
     characterId: string | undefined,
-    { reach }: InteractionOptions,
+    { reach, filter = () => true }: InteractionOptions,
 ): InteractionTarget | undefined {
     const actor = actors.get(characterId ?? "");
     if (!actor?.present) {
@@ -169,17 +171,18 @@ function find(
     const { x, y } = destinationOf(actor);
     const distance = (area: Rect) =>
         Math.hypot(area.x + area.width / 2 - x, area.y + area.height / 2 - y);
-    const [other] = [...actors.values()]
+    const others = [...actors.values()]
         .filter((item) => item !== actor && item.present && overlaps(front, bodyOf(item)))
-        .sort((a, b) => distance(bodyOf(a)) - distance(bodyOf(b)));
-    if (other) {
-        const id = other.id as CharacterIdType;
-        return { kind: "character", characterId: id, commitment: commitmentOf(id) };
-    }
-    const [found] = activitiesOf("interact")
+        .sort((a, b) => distance(bodyOf(a)) - distance(bodyOf(b)))
+        .map(({ id }): InteractionTarget => {
+            const characterId = id as CharacterIdType;
+            return { kind: "character", characterId, commitment: commitmentOf(characterId) };
+        });
+    const activities = activitiesOf("interact")
         .filter(({ area }) => overlaps(front, area))
-        .sort((a, b) => distance(a.area) - distance(b.area));
-    return found && { kind: "activity", activity: found.activity };
+        .sort((a, b) => distance(a.area) - distance(b.area))
+        .map(({ activity }): InteractionTarget => ({ kind: "activity", activity }));
+    return [...others, ...activities].find(filter);
 }
 
 /** Turn the NPCs that were completing a step when the interaction began. */
@@ -249,6 +252,25 @@ export const interaction = {
         store.data.interactions[npcId] = { with: characterId };
         actor.buffered = undefined;
         updateInteraction(actor);
+    },
+    /**
+     * Emit `activityEntered` for an activity of the current room, as if the player had walked into
+     * it: for the activities that begin in your own way.
+     * @returns `false` if NQTR says that the activity is not available now.
+     */
+    enter(activityId: string): boolean {
+        const found = [...activitiesOf("enter"), ...activitiesOf("interact")].find(
+            ({ activity }) => activity.id === activityId,
+        );
+        if (!found || !config.player) {
+            return false;
+        }
+        emit("activityEntered", {
+            characterId: config.player,
+            activity: found.activity,
+            roomId: world.roomId as string,
+        });
+        return true;
     },
     /** Let an NPC, or all of them, go back to what they were doing. */
     end(npcId?: CharacterIdType): void {

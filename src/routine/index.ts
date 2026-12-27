@@ -225,6 +225,9 @@ export function followRoute(actor: Actor, deltaTime: number) {
                 return;
             }
             actor.routeWait = point.wait ?? 0;
+            if (point.facing) {
+                turn(actor, VECTORS[point.facing]);
+            }
             isolate("onReach", () => point.onReach?.(actor.id as CharacterIdType), actor.id);
             if (assignment.status === "following" && !nextPoint(assignment, placement)) {
                 faceAtEnd(actor, placement);

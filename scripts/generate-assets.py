@@ -431,6 +431,105 @@ def make_scroll(folder):
     draw.line((3, 3, 20, 20), fill=(126, 84, 52), width=2)
     draw.line((20, 3, 3, 20), fill=(126, 84, 52), width=2)
     crate.save(folder / "crate.png")
+    make_house().save(folder / "house.png")
+    make_house_inside().save(folder / "house-inside.png")
+    make_exit().save(folder / "exit.png")
+
+
+WOOD = (134, 88, 56)
+DARK_WOOD = (96, 62, 44)
+
+
+def draw_window(draw, x, y, width, height):
+    draw.rectangle((x, y, x + width, y + height), fill=(150, 210, 234), outline=DARK_WOOD)
+    draw.line((x + 2, y + height - 2, x + height - 2, y + 2), fill=(220, 244, 250))
+    draw.line((x + width // 2, y, x + width // 2, y + height), fill=DARK_WOOD)
+    draw.line((x - 1, y + height + 1, x + width + 1, y + height + 1), fill=DARK_WOOD)
+
+
+def make_house():
+    """The door is in the middle, and is a little higher than the characters."""
+    house = Image.new("RGBA", (112, 100), CLEAR)
+    draw = ImageDraw.Draw(house)
+    draw.rectangle((82, 6, 93, 30), fill=(150, 134, 118), outline=OUTLINE)
+    draw.rectangle((80, 3, 95, 8), fill=(120, 106, 96), outline=OUTLINE)
+    # Walls.
+    draw.rectangle((8, 44, 103, 99), fill=(236, 218, 184), outline=OUTLINE)
+    draw.rectangle((9, 94, 102, 98), fill=(150, 134, 118))
+    # Roof.
+    draw.polygon(((20, 12), (91, 12), (111, 48), (0, 48)), fill=(178, 74, 66), outline=OUTLINE)
+    for row in range(5):
+        y = 18 + row * 6
+        side = 20 - (y - 12) * 20 / 36
+        draw.line((side + 1, y, 110 - side, y), fill=(136, 50, 52))
+        for x in range(int(side) + (4 if row % 2 else 8), int(110 - side), 9):
+            draw.line((x, y + 1, x, y + 5), fill=(152, 58, 56))
+    draw.line((0, 48, 111, 48), fill=OUTLINE)
+    # Door and windows.
+    draw.rectangle((44, 62, 67, 99), fill=DARK_WOOD, outline=OUTLINE)
+    draw.rectangle((47, 65, 64, 99), fill=(150, 98, 62))
+    for x in (52, 58):
+        draw.line((x, 65, x, 99), fill=(126, 82, 52))
+    draw.rectangle((61, 82, 62, 84), fill=(250, 220, 110))
+    draw_window(draw, 17, 64, 18, 15)
+    draw_window(draw, 76, 64, 18, 15)
+    return house
+
+
+def make_house_inside():
+    """The whole room: the floor begins at the same height as the ground outside."""
+    room = Image.new("RGBA", (400, 180), (226, 204, 168))
+    draw = ImageDraw.Draw(room)
+    for x in range(0, 400, 16):
+        draw.rectangle((x, 0, x + 7, 143), fill=(218, 194, 156))
+    draw.rectangle((0, 0, 399, 5), fill=DARK_WOOD)
+    draw.rectangle((0, 132, 399, 143), fill=WOOD)
+    draw.line((0, 132, 399, 132), fill=(168, 116, 76))
+    draw.rectangle((0, 144, 399, 179), fill=(190, 140, 92))
+    for i, y in enumerate((144, 151, 159, 169)):
+        draw.line((0, y, 399, y), fill=(150, 104, 66))
+        for x in range(20 + i * 23 % 50, 400, 50):
+            draw.line((x, y, x, y + 8), fill=(162, 114, 74))
+    # Windows with curtains.
+    for x in (104, 250):
+        draw_window(draw, x, 60, 36, 34)
+        for side in (x - 5, x + 33):
+            draw.rectangle((side, 56, side + 8, 98), fill=(176, 66, 84), outline=OUTLINE)
+        draw.rectangle((x - 8, 54, x + 44, 57), fill=DARK_WOOD)
+    # Bookcase.
+    draw.rectangle((164, 74, 211, 147), fill=WOOD, outline=OUTLINE)
+    rng = random.Random(7)
+    for y in (78, 95, 112, 129):
+        draw.rectangle((168, y, 207, y + 13), fill=(88, 56, 40))
+        x = 169
+        while x < 202:
+            width, height = rng.randrange(2, 5), rng.randrange(8, 12)
+            color = rng.choice(((196, 64, 96), (76, 150, 90), (52, 120, 200), (232, 206, 120)))
+            draw.rectangle((x, y + 13 - height, x + width, y + 13), fill=color)
+            x += width + 1
+    # Table with a lamp.
+    draw.rectangle((226, 124, 233, 147), fill=DARK_WOOD, outline=OUTLINE)
+    draw.rectangle((222, 118, 296, 124), fill=WOOD, outline=OUTLINE)
+    draw.rectangle((285, 124, 292, 147), fill=DARK_WOOD, outline=OUTLINE)
+    draw.rectangle((239, 108, 241, 118), fill=OUTLINE)
+    draw.polygon(((235, 98), (245, 98), (249, 109), (231, 109)), fill=(255, 236, 130), outline=OUTLINE)
+    # Bed.
+    draw.rectangle((318, 108, 323, 149), fill=DARK_WOOD, outline=OUTLINE)
+    draw.rectangle((386, 96, 391, 149), fill=DARK_WOOD, outline=OUTLINE)
+    draw.rectangle((323, 128, 386, 143), fill=(236, 236, 240), outline=OUTLINE)
+    draw.rectangle((323, 122, 368, 141), fill=(52, 120, 200), outline=OUTLINE)
+    draw.rounded_rectangle((370, 119, 385, 129), 3, fill=(250, 250, 252), outline=OUTLINE)
+    # A mat shows where the door is.
+    draw.rectangle((44, 156, 76, 164), fill=(176, 66, 84), outline=(236, 190, 120))
+    return room
+
+
+def make_exit():
+    """A triangle that points out of the screen."""
+    triangle = Image.new("RGBA", (15, 10), CLEAR)
+    draw = ImageDraw.Draw(triangle)
+    draw.polygon(((0, 0), (14, 0), (7, 8)), fill=(255, 236, 130), outline=OUTLINE)
+    return triangle
 
 
 def main():

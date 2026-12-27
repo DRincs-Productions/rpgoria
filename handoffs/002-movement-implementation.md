@@ -72,6 +72,11 @@ Le richieste sono dell'utente; i dettagli sono scelte di Claude e si possono cam
 - **API 228 — Zoom (utente).** `camera.zoomTo` e `zoomBy` sono graduali; la rotella la collega il dev. Lo zoom tiene
   fermo il centro dello schermo, anche per gli sfondi in parallasse; in Scrolloria tiene fermo il bordo inferiore,
   dove c'è il terreno. Limiti in `init` (`minZoom`, `maxZoom`): nessuno in Rpgoria, da 1 a 4 in Scrolloria.
+- **API 229 — Guardare in su e in giù in Scrolloria (utente).** `"up"` e `"down"` girano il personaggio senza muoverlo;
+  mentre cammina hanno la precedenza destra e sinistra. I punti di un percorso, anche in Rpgoria, hanno `facing`.
+- **API 230 — Edifici in Scrolloria (utente).** Un edificio è una Room. Porta con `trigger: "up"`, uscita con
+  `trigger: "down"`: partono girandosi lì davanti o con il pulsante di interazione. `changeRoom` ha `leaveFacing`.
+  Il triangolo dell'uscita è un'immagine del gioco, non della libreria.
 
 ## Limiti noti
 

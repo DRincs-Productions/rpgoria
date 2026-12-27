@@ -1,10 +1,10 @@
 import { config } from "@/core/config";
 import { reportError, warn } from "@/core/errors";
-import { refreshScreen, syncWorld } from "@/core/world";
+import { flushViews, refreshScreen, syncWorld } from "@/core/world";
 import { maps } from "@/maps";
 import { movement } from "@/movement";
-import { actors } from "@/movement/actor";
-import { world } from "@/movement/engine";
+import { actors, VECTORS } from "@/movement/actor";
+import { turn, world } from "@/movement/engine";
 import type { Direction, Position } from "@/types";
 import { RegisteredRooms } from "@drincs/nqtr";
 import { navigator } from "@drincs/nqtr/handlers";
@@ -16,6 +16,8 @@ export interface ChangeRoomOptions {
     position?: Position;
     /** @default the current one */
     facing?: Direction;
+    /** The direction to face before leaving, e.g. towards the door. @default the current one */
+    leaveFacing?: Direction;
     /** Hide the old room, e.g. with a fade out. The room changes when the promise ends. */
     onLeave?: () => unknown;
     /**
@@ -50,7 +52,7 @@ async function runEffect(name: string, effect: (() => unknown) | undefined) {
  */
 export async function changeRoom(
     roomId: RoomIdType,
-    { position, facing, onLeave, onEnter }: ChangeRoomOptions = {},
+    { position, facing, leaveFacing, onLeave, onEnter }: ChangeRoomOptions = {},
 ): Promise<boolean> {
     if (isChanging) {
         return false;
@@ -66,6 +68,10 @@ export async function changeRoom(
     const wasLocked = player?.locked;
     if (playerId) {
         movement.lock(playerId);
+    }
+    if (player?.present && leaveFacing) {
+        turn(player, VECTORS[leaveFacing]);
+        flushViews(player);
     }
     let hasChanged = false;
     try {

@@ -80,7 +80,7 @@ const emmaWalk = new RpgCommitment("emma_walk", "emma", {
     rpg: {
         spawn: { x: 6, y: 5, unit: "cell" },
         position: { x: 15, y: 6, unit: "cell" },
-        path: [{ x: 6, y: 9, unit: "cell", wait: 2 }],
+        path: [{ x: 6, y: 9, unit: "cell", wait: 2, facing: "up" }],
         loop: true,
     },
 });

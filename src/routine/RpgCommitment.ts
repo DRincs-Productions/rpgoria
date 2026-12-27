@@ -5,6 +5,8 @@ import type { CharacterIdType, CharacterInterface } from "@drincs/pixi-vn/charac
 export interface RoutePoint extends Position {
     /** How many seconds the character stays here. */
     wait?: number;
+    /** The direction to face here, e.g. while waiting. @default the direction of the walk */
+    facing?: Direction;
     /** Called when the character gets here in the current room, not while the room is not visible. */
     onReach?: (characterId: CharacterIdType) => void;
 }

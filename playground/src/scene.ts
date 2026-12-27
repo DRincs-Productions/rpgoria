@@ -19,8 +19,8 @@ export async function createScene() {
         layer.label = room;
         ground.addChild(layer);
     }
-    // Below the characters. It is temporary, so it is not saved.
-    const markers = rpgoria.layers.create("markers", { saved: false });
+    // The destination of the clicks, below the characters.
+    const markers = rpgoria.layers.create("markers");
     const marker = new ImageSprite({ anchor: 0.5, visible: false }, "marker");
     marker.label = "destination";
     markers.addChild(marker);

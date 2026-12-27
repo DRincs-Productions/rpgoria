@@ -59,7 +59,6 @@ centered.
 - `parallax` in the options of a layer: 0 is still, 1 is the default.
 - Convert the pointer with `camera.toMap(point)`, never with the raw position on the canvas.
 - Don't set the position of these layers. For the HUD use the UI, or `canvas.layers.add`.
-- `saved: false` in the options of a layer: temporary content, not saved and not touched by a load.
 
 ## Changing room
 
@@ -82,7 +81,8 @@ The effects are functions of the game that return a promise. The player is locke
 - Depth is `rpgDepth ?? y`. Use an anchor at the bottom of the images. Objects that can cover a character go in the
   same layer.
 - Animations are found by name: `walk_left`, `idle_left`, `walk`, `idle`...
-- Layers contain only Pixi'VN components, or they can't be saved.
+- The saves contain the characters and the camera, never the layers: create the layers when the game starts, before
+  loading a save. A load doesn't touch their content.
 - Pixel art: `antialias: false, roundPixels: true` in `Game.init`.
 
 ## Tests

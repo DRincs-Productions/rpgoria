@@ -1,7 +1,5 @@
-import { isolate, warn } from "@/core/errors";
-import type { LayerData } from "@/core/state";
-import { canvas, Container, RegisteredEvents } from "@drincs/pixi-vn/canvas";
-import type { ContainerMemory } from "@drincs/pixi-vn/canvas";
+import { isolate } from "@/core/errors";
+import { canvas, Container } from "@drincs/pixi-vn/canvas";
 import type { CharacterIdType } from "@drincs/pixi-vn/characters";
 import { PixiError } from "@drincs/pixi-vn/core";
 import type { Container as PixiContainer } from "@drincs/pixi-vn/pixi.js";
@@ -22,8 +20,7 @@ export type LayerSortMode = "y" | "none";
 export interface CharactersLayerOptions {
     type: "characters";
     /**
-     * Called by `rpgoria.characters.removeFromMap`. If it is registered with `eventDecorator`, a
-     * loaded save can also use it when the game has not created the layer yet.
+     * Called by `rpgoria.characters.removeFromMap`.
      */
     onCharacterRemove: OnCharacterRemove;
     /** @default "y" */
@@ -43,12 +40,6 @@ export interface StaticLayerOptions {
      * @default 1
      */
     parallax?: number;
-    /**
-     * If `false`, the content is not saved, and loading a save doesn't touch it: for the temporary
-     * things, like the marker of a destination.
-     * @default true
-     */
-    saved?: boolean;
 }
 
 export type LayerOptions = CharactersLayerOptions | StaticLayerOptions;
@@ -59,7 +50,6 @@ interface LayerRecord {
     type: "characters" | "static";
     sortMode: LayerSortMode;
     parallax: number;
-    saved: boolean;
     onCharacterRemove?: OnCharacterRemove;
 }
 
@@ -79,7 +69,6 @@ export function removeCharacterView(characterId: CharacterIdType, layer: Contain
         }
     }
 }
-RegisteredEvents.add(removeCharacterView, "rpgoria:removeCharacterView");
 
 function createLayer(id: string, options: LayerOptions): Container<any> {
     if (options.type === "characters" && typeof options.onCharacterRemove !== "function") {
@@ -103,7 +92,6 @@ function createLayer(id: string, options: LayerOptions): Container<any> {
         type,
         sortMode: options.sortMode ?? (type === "characters" ? "y" : "none"),
         parallax: options.parallax ?? 1,
-        saved: options.type === "characters" || options.saved !== false,
         onCharacterRemove: options.type === "characters" ? options.onCharacterRemove : undefined,
     });
     return container;
@@ -112,7 +100,8 @@ function createLayer(id: string, options: LayerOptions): Container<any> {
 export const layers = {
     /**
      * Create a layer and add it to the canvas, above the existing ones. Then manage it with
-     * `canvas.layers`. Its content is saved, so it must be made of Pixi'VN components.
+     * `canvas.layers`. The layers belong to the game: they are not saved, and loading a save
+     * doesn't touch them.
      * @throws {PixiError} if the id is already used by another layer.
      * @example
      * ```ts
@@ -202,92 +191,6 @@ export function sortLayers() {
     for (const record of [...records]) {
         if (record.sortMode === "y" && records.includes(record) && isInCanvas(record)) {
             sortByDepth(record.container);
-        }
-    }
-}
-
-/* Save */
-
-export function exportLayers(): LayerData[] {
-    const saved = records.filter((record) => record.saved && isInCanvas(record));
-    return saved.map((record) => ({
-        id: record.id,
-        type: record.type,
-        sortMode: record.sortMode,
-        parallax: record.parallax,
-        onCharacterRemove: RegisteredEvents.keys().find(
-            (name) => RegisteredEvents.get(name) === (record.onCharacterRemove as unknown),
-        ),
-        memory: record.container.memory,
-    }));
-}
-
-/** Restore the layers. Those already created by the game are reused, so their references stay valid. */
-export async function restoreLayers(saved: LayerData[] | undefined) {
-    if (!canvas.isInitialized || !saved) {
-        return;
-    }
-    for (const record of records.filter(isInCanvas)) {
-        if (record.saved && !saved.some((layer) => layer.id === record.id)) {
-            canvas.layers.remove(record.id);
-        }
-    }
-    const order = saved.map((layer) => layer.id);
-    for (const layer of saved) {
-        let record = records.find((r) => r.id === layer.id);
-        if (record && !isInCanvas(record)) {
-            if (canvas.layers.get(layer.id)) {
-                warn(`The layer "${layer.id}" can't be restored: its id is used by another layer`);
-                continue;
-            }
-            canvas.layers.add(layer.id, record.container);
-        }
-        if (!record) {
-            const name = layer.onCharacterRemove;
-            const handler =
-                name && RegisteredEvents.has(name)
-                    ? (RegisteredEvents.get(name) as unknown as OnCharacterRemove)
-                    : removeCharacterView;
-            createLayer(
-                layer.id,
-                layer.type === "characters"
-                    ? {
-                          type: "characters",
-                          sortMode: layer.sortMode,
-                          parallax: layer.parallax,
-                          onCharacterRemove: handler,
-                      }
-                    : { sortMode: layer.sortMode, parallax: layer.parallax },
-            );
-            record = records[records.length - 1];
-        }
-        const { container } = record;
-        container.removeChildren();
-        // The size depends on the children: setting it would change the scale while they are loading.
-        await container.setMemory({
-            ...(layer.memory as ContainerMemory),
-            width: undefined,
-            height: undefined,
-        } as unknown as ContainerMemory);
-        // Pixi'VN restores only the labels of the elements added with `canvas.add`.
-        const { elements = [] } = layer.memory as ContainerMemory;
-        if (elements.length === container.children.length) {
-            container.children.forEach((child, i) => {
-                child.label = elements[i].label ?? child.label;
-            });
-        }
-    }
-    records.sort((a, b) => {
-        const [x, y] = [order.indexOf(a.id), order.indexOf(b.id)];
-        return x < 0 || y < 0 ? 0 : x - y;
-    });
-}
-
-/** A new game begins: like the rest of the canvas, the layers are emptied. */
-export function clearLayers() {
-    for (const { container, saved } of records) {
-        if (saved) {
-            container.removeChildren();
         }
     }
 }

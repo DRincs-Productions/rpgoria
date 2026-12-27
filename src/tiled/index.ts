@@ -240,7 +240,7 @@ export interface TiledLayerMemory extends ContainerMemory {
 }
 
 /**
- * The image of a Tile Layer of a Tiled map. Only the names of the map and of the layer are saved.
+ * The image of a Tile Layer of a Tiled map.
  * @example
  * ```ts
  * const ground = rpgoria.layers.create("ground");

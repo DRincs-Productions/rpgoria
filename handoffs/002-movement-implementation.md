@@ -8,7 +8,7 @@ primo documento lasciava dei buchi: sono di Claude, su delega dell'utente, e si 
 - **Nessuna modifica a Pixi'VN o NQTR è stata necessaria.**
 - Errori (API 38–40): `GameUnifier.runOnError(error, {})`, quindi arrivano a `Game.addOnError`.
 - `canvas.layers.add` (API 91) non dà errore se l'ID esiste già: lo fa Rpgoria.
-- `canvas.export()` salva solo il game layer (API 95): i layer di Rpgoria si salvano con gli hook di `Game`.
+- `canvas.export()` salva solo il game layer (API 95): lo stato di Rpgoria si salva con gli hook di `Game`.
 - NQTR non ha eventi: ora e Room si confrontano a ogni aggiornamento.
 - I commitment NQTR hanno la Room, mai le coordinate.
 
@@ -39,8 +39,7 @@ primo documento lasciava dei buchi: sono di Claude, su delega dell'utente, e si 
 - **API 212 — Dialoghi.** `movement.lock` / `unlock`, `movement.face`. Un `moveTo` interrotto riprende dopo lo sblocco.
 - **API 213 — Pareggio diagonale (API 31).** Vince l'asse precedente se compatibile, altrimenti quello orizzontale.
 - **API 214 — Incontri.** Un gestore di `characterEncounter` può restituire `{ block }`; vince l'ultima decisione.
-- **API 215 — Layer nei salvataggi.** I layer assenti dal salvataggio vengono rimossi, quelli esistenti riutilizzati.
-  `Game.clear` li svuota.
+- **API 215 — Layer nei salvataggi.** Superata da API 231: i layer non si salvano, e `Game.clear` non li tocca.
 - **API 216 — Tiled.** Entry separata `@drincs/rpgoria/tiled`. Muri con la proprietà booleana `collides`.
 - **API 217 — Scrolloria.** Include Rpgoria nel bundle e ha una propria API con la sola `x`. **Nessun salto**, per
   decisione dell'utente. I personaggi si attraversano se non sono `solid`. La telecamera è quella di Rpgoria (API 218).
@@ -59,7 +58,7 @@ Le richieste sono dell'utente; i dettagli sono scelte di Claude e si possono cam
 - **API 221 — Tasti (utente).** La libreria non ascolta nessun tasto. `movement.createControls` riceve `press` e
   `release` da qualsiasi dispositivo e ricorda le direzioni tenute premute.
 - **API 222 — Clic (utente).** Lo abilita il dev con `camera.toMap`, `characters.getAt`, `movement.approach` e
-  l'opzione `marker` di `moveTo`. Il segnalino sta in un layer con `saved: false`.
+  l'opzione `marker` di `moveTo`. Il segnalino sta in un layer del gioco.
 - **API 223 — Seguire e inseguire.** Un solo comportamento, `behavior.follow`, con l'evento `targetReached`. Chi segue
   non blocca mai chi è seguito, altrimenti potrebbe chiuderlo in un angolo; poi si sposta di lato.
 - **API 224 — Compagno tra le Room.** `betweenRooms` usa il commitment temporaneo dei teletrasporti, senza scadenza.
@@ -77,6 +76,8 @@ Le richieste sono dell'utente; i dettagli sono scelte di Claude e si possono cam
 - **API 230 — Edifici in Scrolloria (utente).** Un edificio è una Room. Porta con `trigger: "up"`, uscita con
   `trigger: "down"`: partono girandosi lì davanti o con il pulsante di interazione. `changeRoom` ha `leaveFacing`.
   Il triangolo dell'uscita è un'immagine del gioco, non della libreria.
+- **API 231 — Niente mappa nei salvataggi (utente).** Si salva dove sono i personaggi e cosa stanno facendo, più la
+  telecamera. Mappe, layer e immagini sono del gioco, che li crea a ogni avvio: caricare un salvataggio non li tocca.
 
 ## Limiti noti
 

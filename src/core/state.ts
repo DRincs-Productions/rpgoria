@@ -59,24 +59,15 @@ export interface CameraData {
     target?: string | null;
 }
 
-/** A layer created with `rpgoria.layers.create`. */
-export interface LayerData {
-    id: string;
-    type?: string;
-    sortMode: "y" | "none";
-    parallax?: number;
-    /** The name of the `onCharacterRemove` handler, as registered with `eventDecorator`. */
-    onCharacterRemove?: string;
-    memory?: unknown;
-}
-
-/** The RPGoria state: it is saved, restored with the save and rewound when the player goes back. */
+/**
+ * The RPGoria state: where the characters are and what they are doing, never the map or the images.
+ * It is saved, restored with the save and rewound when the player goes back.
+ */
 export interface RpgoriaGameState {
     characters: { [characterId: string]: SpatialData };
     assignments: { [characterId: string]: AssignmentData };
     /** The most advanced NQTR instant processed: the routines never go back. */
     lastProcessed?: number;
-    layers?: LayerData[];
     camera: CameraData;
     behaviors: { [characterId: string]: BehaviorData };
     /** The NPCs that are still because someone is interacting with them. */

@@ -33,10 +33,7 @@ export interface CharacterAnimatedSpriteOptions extends AnimatedSpriteOptions {
     /** The speed of the idle animation. @default 0.1 */
     animationSpeed?: number;
     rpgDepth?: number;
-    /**
-     * Called after the standard behaviour. To keep it in the saves, register it with
-     * `eventDecorator`.
-     */
+    /** Called after the standard behaviour. */
     onVisualUpdate?: OnVisualUpdate;
 }
 

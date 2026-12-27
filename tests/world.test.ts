@@ -148,12 +148,11 @@ describe("camera", () => {
         expect([camera.x, camera.y, sky.x, sky.y]).toEqual([30, 20, 0, 0]);
     });
 
-    test("it is saved with the parallax", async () => {
+    test("it is saved", async () => {
         rpgoria.layers.create("sky", { parallax: 0.5 });
         await movement.teleport("mc", cell(5, 5));
         camera.x = 20;
         const save = await reload();
-        canvas.layers.remove("sky");
         camera.follow("mc");
         await Game.restoreGameState(save);
         expect(camera.x).toBe(20);
@@ -176,15 +175,14 @@ describe("destination marker", () => {
         expect(marker.visible).toBe(false);
     });
 
-    test("a layer with saved: false is not touched by a load", async () => {
+    test("it is hidden by a load", async () => {
         screen(100, 100);
         await start("grid");
-        const layer = rpgoria.layers.create("marker", { saved: false });
+        const layer = rpgoria.layers.create("marker");
         const marker = new Container();
         layer.addChild(marker);
         void movement.moveTo("mc", cell(4, 0), { marker });
         const save = await reload();
-        expect(save.rpgoria?.layers).toEqual([]);
         await Game.restoreGameState(save);
         expect(canvas.layers.get("marker")).toBe(layer);
         expect(layer.children).toEqual([marker]);

@@ -46,7 +46,7 @@ export interface MovementOptions {
 
 export interface MoveToOptions extends MovementOptions {
     /**
-     * Shows where the character is going: add it, hidden, to a layer created with `saved: false`.
+     * Shows where the character is going: add it, hidden, to a layer.
      * It is shown at the point that will really be reached, and hidden at the end.
      */
     marker?: DestinationMarker;

@@ -27,7 +27,7 @@ movement.unlock();
 - `moveTo` never throws: check `reached`, `reached_nearest`, `unreachable`, `cancelled`. It works only in the
   current room.
 - The library has no key bindings: the game listens to the keyboard, the gamepad or the touch.
-- `moveTo(id, position, { marker })`: `marker` is a component, hidden, in a layer with `saved: false`. It is shown at
+- `moveTo(id, position, { marker })`: `marker` is a component, hidden, in a layer. It is shown at
   the point that will be reached and hidden at the end.
 - Click: `const point = camera.toMap(event.getLocalPosition(stage))`, then
   `rpgoria.characters.getAt({ ...point, unit: "pixel" })` to know if there is a character, and `approach` or `moveTo`.

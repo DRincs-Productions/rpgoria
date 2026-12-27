@@ -42,7 +42,6 @@ export type {
     AssignmentData,
     BehaviorData,
     CameraData,
-    LayerData,
     RpgoriaGameState,
     SpatialData,
 } from "./core/state";

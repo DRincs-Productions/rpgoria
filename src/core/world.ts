@@ -1,13 +1,7 @@
 import { bringFollowers, completeApproach, updateBehavior } from "@/behavior";
 import { updateCamera } from "@/camera";
 import { resetActivities, updateInteraction } from "@/interaction";
-import {
-    characterLayerChildren,
-    clearLayers,
-    exportLayers,
-    restoreLayers,
-    sortLayers,
-} from "@/layers";
+import { characterLayerChildren, sortLayers } from "@/layers";
 import { setOnAdd } from "@/characters/RegisteredCharacterMapElements";
 import { getRoomMap, isRoomReady, loadInBackground, toPixels } from "@/maps";
 import { type Actor, actors, spatialOf } from "@/movement/actor";
@@ -35,7 +29,7 @@ import { emptyState, type RpgoriaGameState, store } from "./state";
 
 declare module "@drincs/pixi-vn" {
     interface GameState {
-        /** The RPGoria game state (positions, routines and layers). */
+        /** The RPGoria game state (positions, routines and camera). */
         rpgoria?: RpgoriaGameState;
     }
     interface GameStepStateData {
@@ -316,7 +310,7 @@ function exportState(state: GameState | GameStepStateData) {
             rememberPosition(actor);
         }
     }
-    state.rpgoria = createExportableElement({ ...store.data, layers: exportLayers() });
+    state.rpgoria = createExportableElement(store.data);
 }
 
 let pending: RpgoriaGameState | undefined;
@@ -327,16 +321,18 @@ function beforeRestore(state: GameState | GameStepStateData) {
     pending = state.rpgoria ?? emptyState();
 }
 
-async function afterRestore() {
+function afterRestore() {
     // Pixi'VN can restore a step while it is loading a save: the first one to end is the right one.
     const saved = pending;
     pending = undefined;
     try {
         if (saved) {
-            const { layers, ...data } = createExportableElement(saved);
+            // The first saves also had the content of the layers: the map must not come from there.
+            const { layers: _, ...data } = createExportableElement(saved) as RpgoriaGameState & {
+                layers?: unknown;
+            };
             store.data = { ...emptyState(), ...data };
             registerTeleportCommitments();
-            await restoreLayers(layers);
         }
     } finally {
         restoring = false;
@@ -354,5 +350,4 @@ Game.addOnRestoreGameStepState(afterRestore, { timing: "after" });
 Game.addOnClear(() => {
     reset();
     store.data = emptyState();
-    clearLayers();
 });

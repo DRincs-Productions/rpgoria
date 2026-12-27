@@ -126,22 +126,27 @@ describe("layers", () => {
 });
 
 describe("saves", () => {
-    test("positions, routines, rooms and layers are restored", async () => {
+    test("positions, routines and rooms are restored, the layers are not touched", async () => {
         const layer = people();
-        layer.addChild(new Container({ label: "saved" }));
+        const view = new View("mc");
+        layer.addChild(view, new Container({ label: "old house" }));
         timeTracker.currentTime = 12;
         run(0.35);
         await settle(movement.moveTo("mc", cell(4, 0)));
         await movement.teleport("liam", { ...cell(1, 1), roomId: "house" });
         const emma = cellOf("emma");
         const save = JSON.stringify(await Game.exportGameState());
+        expect(JSON.parse(save).rpgoria).not.toHaveProperty("layers");
+        expect(save).not.toContain("old house");
 
         await movement.teleport("mc", { ...cell(1, 1), roomId: "house" });
         timeTracker.currentTime = 17;
         run(1);
+        // The game has been updated: the map is not the one of the save.
         layer.removeChildren();
+        layer.addChild(view, new Container({ label: "new house" }));
         const pending = movement.moveTo("mc", cell(3, 3));
-        rpgoria.layers.create("later");
+        const later = rpgoria.layers.create("later");
 
         await Game.restoreGameState(Game.jsonToGameState(save));
         await expect(pending).resolves.toMatchObject({ status: "cancelled" });
@@ -151,8 +156,10 @@ describe("saves", () => {
         expect(state("liam").roomId).toBe("house");
         expect(state("mc").isMoving).toBe(false);
         expect(canvas.layers.get("people")).toBe(layer);
-        expect(canvas.layers.get("later")).toBeNull();
-        expect(layer.children.map((c) => c.label)).toEqual(["saved"]);
+        expect(canvas.layers.get("later")).toBe(later);
+        expect(layer.children).toHaveLength(2);
+        expect(layer.getChildByLabel("new house")).toBeTruthy();
+        expect(view).toMatchObject({ x: 45, y: 5, visible: true });
         // She goes on to the first point of her route, then to the second one.
         const visited: unknown[] = [];
         for (let i = 0; i < 6; i++) {
@@ -163,12 +170,14 @@ describe("saves", () => {
         expect(visited.at(-1)).toEqual([expect.toSatisfy((x: number) => x > (emma?.[0] ?? 9)), 5]);
     });
 
-    test("a layer that does not exist yet is created", async () => {
-        people();
+    test("the map of the first saves is discarded", async () => {
+        const layer = people();
         const save = await Game.exportGameState();
-        fakeCanvas();
+        Object.assign(save.rpgoria ?? {}, { layers: [{ id: "people", memory: {} }, { id: "old" }] });
         await Game.restoreGameState(save);
-        expect(canvas.layers.get("people")).toBeTruthy();
+        expect(canvas.layers.get("people")).toBe(layer);
+        expect(canvas.layers.get("old")).toBeNull();
+        expect((await Game.exportGameState()).rpgoria).not.toHaveProperty("layers");
     });
 
     test("an old save without RPGoria data starts from the initial position", async () => {

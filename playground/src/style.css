@@ -1,0 +1,108 @@
+:root {
+    color-scheme: dark;
+    font: 14px/1.5 system-ui, sans-serif;
+}
+body {
+    margin: 0;
+    height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 18rem;
+    background: #1b1a26;
+    color: #ece9f5;
+}
+#game {
+    --height: 100vh;
+    position: relative;
+    height: var(--height);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+#game canvas {
+    /* PixiJS sets the size as an inline style. */
+    width: min(100%, var(--height) * 5 / 3) !important;
+    height: auto !important;
+    aspect-ratio: 5 / 3;
+    image-rendering: pixelated;
+}
+#curtain {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: #0d0c14;
+    opacity: 0;
+    pointer-events: none;
+}
+#dialogue {
+    position: absolute;
+    inset: auto 10% 6%;
+    z-index: 2;
+    padding: 0.8rem 1rem;
+    border: 2px solid #ece9f5;
+    border-radius: 0.6rem;
+    background: #262435;
+    font-size: 1.1rem;
+    white-space: pre-line;
+}
+.hint {
+    color: #ffec82;
+}
+.panel {
+    box-sizing: border-box;
+    height: 100vh;
+    overflow: auto;
+    padding: 1rem;
+    background: #262435;
+}
+.panel h1 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+.panel h2 {
+    margin: 1.25rem 0 0.4rem;
+    font-size: 0.95rem;
+}
+.panel p {
+    margin: 0.25rem 0;
+}
+.panel button {
+    margin: 0 0.4rem 0.4rem 0;
+    padding: 0.35rem 0.7rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: #4b4670;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.panel button:hover {
+    background: #5d5789;
+}
+.panel button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.panel table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.panel td {
+    padding: 0.15rem 0;
+}
+.panel ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+}
+@media (max-width: 700px) {
+    body {
+        grid-template: 1fr 16rem / 1fr;
+    }
+    #game {
+        --height: calc(100vh - 16rem);
+    }
+    .panel {
+        height: 16rem;
+    }
+}

@@ -7,6 +7,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@drincs/nqtr": "^1.2.1",
     "@drincs/pixi-vn": "^1.10.5",
     "@tanstack/react-query": "latest",
     "react": "^19.3.1",

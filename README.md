@@ -1,25 +1,52 @@
-# Pixi’VN Library Template (tsup + Vitest)
+# RPGoria
 
-This is a template repository for creating visual novel libraries using PixiJS, bundled with `tsup` and tested with `Vitest`. It provides a basic structure to get you started quickly with your own Pixi’VN library.
+Move the player and the NPCs in the RPGs made with [Pixi’VN](https://pixi-vn.com) and NQTR.
 
-## Features
-
-- TypeScript support for type safety and modern JavaScript features.
-- Bundling with `tsup` for efficient and optimized builds.
-- Testing with `Vitest` for reliable and maintainable code.
-- Pre-configured scripts for building and testing your library.
-- Post-build script to replace Pixi.js imports with Pixi’VN compatible imports.
-- Ready-to-use `package.json` with essential dependencies and configurations.
-- Example source files to demonstrate library structure and usage.
-- GitHub Actions workflow for automated testing on push and pull requests.
-- ESLint configuration for maintaining code quality and consistency.
-- Prettier configuration for consistent code formatting.
-- .gitignore file to exclude unnecessary files from version control.
-
-## How build
-
-To build the library, run the following command:
+- On a **grid**, as in the classic RPGs, or **freely**.
+- Movement from any device, click to move, teleports, collisions and paths around the obstacles.
+- NPCs that follow the NQTR **routines**, also while the player is elsewhere, or that follow someone and wander.
+- **Interaction** with the NPCs and with the NQTR activities placed on the map.
+- A **camera** with zoom and parallax, and room changes with your own effects.
+- Maps written by hand or made with **Tiled**.
+- Characters drawn in front of and behind the objects.
+- Everything is in the Pixi’VN **saves**.
 
 ```bash
-bun run build
+npm install @drincs/rpgoria @drincs/nqtr @drincs/pixi-vn
 ```
+
+```ts
+await rpgoria.init({ player: "mc", movement: { mode: "grid", cellSize: 16 } });
+
+rpgoria.maps.register("village", {
+    columns: 6,
+    rows: 4,
+    blocked: ["######", "#....#", "#..#.#", "######"],
+});
+RegisteredCharacterMapElements.add(
+    new CharacterMapStoredClass("mc", { position: { x: 1, y: 1, unit: "cell" } }),
+);
+
+const people = rpgoria.layers.create("people", {
+    type: "characters",
+    onCharacterRemove: removeCharacterView,
+});
+people.addChild(new CharacterAnimatedSprite({ characterId: "mc", defaultSpritesheet: "mc" }));
+
+const controls = movement.createControls("mc"); // connect your buttons: controls.press("up")...
+await movement.moveTo("mc", { x: 4, y: 2, unit: "cell" });
+```
+
+For the games where the characters walk only left and right, use Scrolloria.
+
+## Development
+
+```bash
+bun install
+bun run test
+bun run build
+bun run playground:dev # a village, a house, a companion and NPCs with a routine
+```
+
+The images of the playground are original: `python scripts/generate-assets.py playground/public/assets rpg`
+draws them again (it needs Pillow).

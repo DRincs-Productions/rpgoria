@@ -1,33 +1,43 @@
-import { Container, Game, canvas, sound } from "@drincs/pixi-vn";
+import { navigator, timeTracker } from "@drincs/nqtr";
+import { Game } from "@drincs/pixi-vn";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { createScene, startGame } from "./scene";
+import { initRpgoria, registerWorld } from "./world";
 
-// Canvas setup with PIXI
-const body = document.body;
-if (!body) {
-  throw new Error("body element not found");
+const mode = new URLSearchParams(location.search).get("mode") === "free" ? "free" : "grid";
+const game = document.getElementById("game");
+const root = document.getElementById("root");
+if (!game || !root) {
+    throw new Error("The page has no #game or #root element");
 }
 
-Game.init(body, {}).then(() => {
-  // Pixi.JS UI Layer
-  canvas.layers.add("ui", new Container());
+const listeners = new Set<(message: string) => void>();
+const subscribe = (listener: (message: string) => void) => {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+};
 
-  // Sound setup
-  sound.channels.add("bgm", { background: true });
-  sound.channels.add("sfx");
-  sound.defaultChannelAlias = "sfx";
-
-  // React setup with ReactDOM
-  const root = document.getElementById("root");
-  if (!root) {
-    throw new Error("root element not found");
-  }
-
-  const htmlLayout = canvas.htmlLayers.add("ui", root);
-  if (!htmlLayout) {
-    throw new Error("htmlLayout not found");
-  }
-  const reactRoot = createRoot(htmlLayout);
-
-  reactRoot.render(<App />);
+await Game.init(game, {
+    width: 320,
+    height: 192,
+    // The page has a side panel, so the size on the screen is set in style.css.
+    resizeMode: "none",
+    antialias: false,
+    // Pixel art: without it, the characters are blurred between two pixels.
+    roundPixels: true,
+    backgroundColor: "#1b1a26",
 });
+registerWorld();
+timeTracker.currentTime = 8;
+navigator.currentRoom = "village";
+await initRpgoria(mode);
+await createScene();
+startGame((message) => {
+    for (const listener of listeners) {
+        listener(message);
+    }
+});
+createRoot(root).render(<App mode={mode} subscribe={subscribe} />);
